@@ -849,7 +849,7 @@ describe('service photos UI & state', () => {
     expect(detailImage.props.contentFit).toBe('contain');
     expect(StyleSheet.flatten(detailImage.props.style)).toMatchObject({
       width: '100%',
-      aspectRatio: approved.width / approved.height,
+      height: '100%',
     });
 
     // Fallback artwork can have different dimensions from the remote photo.
@@ -857,13 +857,34 @@ describe('service photos UI & state', () => {
     await fireEvent(detailImage, 'load', {
       source: { width: 600, height: 900 },
     });
+    const photoContainer = screen.getByTestId('service-details-photo-container');
+    await fireEvent(photoContainer, 'layout', {
+      nativeEvent: { layout: { width: 360 } },
+    });
     expect(
       StyleSheet.flatten(
-        screen.getByTestId('service-details-photo', {
-          includeHiddenElements: true,
-        }).props.style,
-      ).aspectRatio,
-    ).toBe(600 / 900);
+        screen.getByTestId('service-details-photo-container').props.style,
+      ),
+    ).toMatchObject({
+      width: '100%',
+      height: 240,
+    });
+    await fireEvent(detailImage, 'load', {
+      source: { width: 1200, height: 600 },
+    });
+    expect(
+      StyleSheet.flatten(
+        screen.getByTestId('service-details-photo-container').props.style,
+      ).height,
+    ).toBe(180);
+    await fireEvent(photoContainer, 'layout', {
+      nativeEvent: { layout: { width: 240 } },
+    });
+    expect(
+      StyleSheet.flatten(
+        screen.getByTestId('service-details-photo-container').props.style,
+      ).height,
+    ).toBe(120);
   });
 
   it('throttles PhotoViewportProvider trailing scroll notifications and cleans up timers on unmount', async () => {

@@ -1,10 +1,13 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
+import { FeedbackProvider } from '../src/components/ui/Feedback';
 import { router } from 'expo-router';
 import { StyleSheet } from 'react-native';
-import { fireEvent, render, screen } from './helpers/render';
+import { fireEvent, render as themedRender, screen } from './helpers/render';
 import MyServices from '../src/app/(tabs)/my-services';
 import { providers } from './fixtures/providers';
 import type { ProviderListing } from '../src/features/provider/types';
+
+const render: typeof themedRender = (element, options) => themedRender(element, { ...options, wrapper: FeedbackProvider });
 
 const base = { ...providers[0], ownerId: 'owner' };
 const fixtures: ProviderListing[] = [

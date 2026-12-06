@@ -90,6 +90,10 @@ async function reserve(
       `serviceRequests/${submissionId}`,
       tx,
     );
+    const requestSlot = await store.get(`requestSlots/${serviceId}`, tx);
+    const previousRequest = requestSlot?.requestId
+      ? await store.get(`serviceRequests/${id(requestSlot.requestId)}`, tx)
+      : null;
     const slot = await store.get(`photoUploadSlots/${serviceId}`, tx);
     const quota = await store.get(`photoUploadQuotas/${uid}`, tx);
     const activeCandidate = slot?.candidateId
@@ -121,7 +125,13 @@ async function reserve(
       if (!isAdmin && (provider || archive)!.ownerId !== uid)
         throw new HttpError(403, 'Not your service');
     } else {
-      if (serviceId !== `provider-${submissionId}`)
+      const rejectedResubmission =
+        requestSlot?.ownerId === uid &&
+        previousRequest?.ownerId === uid &&
+        previousRequest.providerId === serviceId &&
+        previousRequest.type === 'create' &&
+        previousRequest.status === 'rejected';
+      if (serviceId !== `provider-${submissionId}` && !rejectedResubmission)
         throw new HttpError(403, 'Invalid new service reservation');
       if (existingRequest && !isAdmin && existingRequest.ownerId !== uid)
         throw new HttpError(403, 'Not your submission');
@@ -1263,7 +1273,10 @@ async function deleteAccount(
   const uid = id(user.uid);
   if (user.admin)
     throw new HttpError(403, 'Admin accounts cannot be deleted directly');
-  if (Math.floor(Date.now() / 1000) - user.authTime > RECENT_AUTH_MAX_AGE_SECONDS)
+  if (
+    Math.floor(Date.now() / 1000) - user.authTime >
+    RECENT_AUTH_MAX_AGE_SECONDS
+  )
     throw new HttpError(401, 'Recent login required');
 
   const PAGE_SIZE = 50;
@@ -1309,8 +1322,22 @@ async function deleteAccount(
       REQUEST_PAGE_SIZE,
     ),
     store.list('reports', 'reporterId', 'EQUAL', uid, undefined, PAGE_SIZE),
-    store.list('serviceClaims', 'claimantId', 'EQUAL', uid, undefined, PAGE_SIZE),
-    store.list('supportRequests', 'ownerId', 'EQUAL', uid, undefined, PAGE_SIZE),
+    store.list(
+      'serviceClaims',
+      'claimantId',
+      'EQUAL',
+      uid,
+      undefined,
+      PAGE_SIZE,
+    ),
+    store.list(
+      'supportRequests',
+      'ownerId',
+      'EQUAL',
+      uid,
+      undefined,
+      PAGE_SIZE,
+    ),
     store.list('servicePhotos', 'ownerId', 'EQUAL', uid, undefined, PAGE_SIZE),
     store.list(
       'photoServiceCleanupJobs',
@@ -1383,7 +1410,9 @@ async function deleteAccount(
     commit1Writes.push(store.deleteWrite(`providers/${id(provider.id)}`));
   }
   for (const archive of archivedProviders) {
-    commit1Writes.push(store.deleteWrite(`archivedProviders/${id(archive.id)}`));
+    commit1Writes.push(
+      store.deleteWrite(`archivedProviders/${id(archive.id)}`),
+    );
   }
   await store.commit(commit1Writes);
 
@@ -1431,7 +1460,10 @@ async function deleteAccount(
   ) {
     const cloud = new Cloudinary(env);
     const doneWrites: any[] = [];
-    for (const asset of assetsToDestroy.slice(0, MAX_IMMEDIATE_CLOUD_DESTROYS)) {
+    for (const asset of assetsToDestroy.slice(
+      0,
+      MAX_IMMEDIATE_CLOUD_DESTROYS,
+    )) {
       try {
         await cloud.destroy(asset);
         doneWrites.push(
@@ -1453,8 +1485,81 @@ async function deleteAccount(
   return {
     deleted: !hasMore,
     hasMore,
-    deletedProviderIds: providersToDelete.map((provider: Doc) => String(provider.id)),
+    deletedProviderIds: providersToDelete.map((provider: Doc) =>
+      String(provider.id),
+    ),
   };
+}
+// Owners may permanently withdraw only never-published service submissions.
+async function deleteUnpublishedService(
+  store: Store,
+  serviceId: string,
+  uid: string,
+) {
+  const history: Doc[] = await store.list(
+    'serviceRequests',
+    'providerId',
+    'EQUAL',
+    serviceId,
+    undefined,
+    81,
+  );
+  if (history.length > 80)
+    throw new HttpError(
+      409,
+      'Service history requires administrator assistance',
+    );
+  await store.transaction(async (tx, writes) => {
+    const provider = await store.get(`providers/${serviceId}`, tx);
+    const archive = await store.get(`archivedProviders/${serviceId}`, tx);
+    const slot = await store.get(`requestSlots/${serviceId}`, tx);
+    const requests = await Promise.all(
+      history.map((entry) => store.get(`serviceRequests/${id(entry.id)}`, tx)),
+    );
+    if (provider || archive)
+      throw new HttpError(409, 'Published services cannot be removed here');
+    if (!slot && !history.length) return;
+    if (
+      !slot ||
+      slot.ownerId !== uid ||
+      !history.some((entry) => entry.id === slot.requestId)
+    )
+      throw new HttpError(403, 'Service is not available to this account');
+    if (
+      requests.some(
+        (entry) =>
+          !entry ||
+          entry.ownerId !== uid ||
+          entry.type !== 'create' ||
+          !['pending', 'rejected'].includes(entry.status),
+      )
+    )
+      throw new HttpError(
+        409,
+        'Service review changed; refresh before deleting',
+      );
+    for (const entry of history) {
+      const requestId = id(entry.id);
+      for (const chunk of ['0', '1', '2', '3'])
+        writes.push(
+          store.deleteWrite(
+            `serviceRequests/${requestId}/scheduleValidation/${chunk}`,
+          ),
+        );
+      writes.push(store.deleteWrite(`serviceRequests/${requestId}`));
+    }
+    writes.push(store.deleteWrite(`requestSlots/${serviceId}`));
+    writes.push(
+      store.write(`photoServiceCleanupJobs/withdraw-${serviceId}`, {
+        providerId: serviceId,
+        ownerId: uid,
+        reason: 'delete',
+        state: 'pending',
+        createdAt: new Date(),
+      }),
+    );
+  });
+  return { deleted: true };
 }
 function cors(request: Request, env: Env): Record<string, string> {
   const origin = request.headers.get('Origin');
@@ -1497,6 +1602,15 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     let result: unknown;
     if (path === '/v1/account' && request.method === 'DELETE')
       result = await deleteAccount(env, store, user);
+    else if (
+      request.method === 'DELETE' &&
+      /^\/v1\/services\/[A-Za-z0-9_-]+\/unpublished$/.test(path)
+    )
+      result = await deleteUnpublishedService(
+        store,
+        id(path.split('/')[3]),
+        user.uid,
+      );
     else if (path === '/v1/photos/reservations' && request.method === 'POST')
       result = await reserve(request, env, store, user.uid, user.admin);
     else {
@@ -1571,9 +1685,7 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     return Response.json(
       {
         error:
-          status === 500
-            ? 'Service unavailable'
-            : (error as Error).message,
+          status === 500 ? 'Service unavailable' : (error as Error).message,
       },
       { status, headers },
     );
@@ -1589,6 +1701,7 @@ export default {
 };
 
 export {
+  deleteUnpublishedService,
   deleteAccount,
   reserve,
   upload,

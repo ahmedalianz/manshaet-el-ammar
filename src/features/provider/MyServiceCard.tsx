@@ -1,3 +1,6 @@
+import { photoRequest } from '../photos/api';
+import { useProviderState } from './ProviderContext';
+import { useFeedback } from '../../components/ui/Feedback';
 import { ApprovedPhoto } from '../photos/ApprovedPhoto';
 import { PrivatePhotoPreview } from '../photos/PrivatePhotoPreview';
 import { categoryImages } from '../discovery/data/categoryImages';
@@ -7,7 +10,7 @@ import type { ServiceCategory } from '../discovery/types';
 import { MotionPressable as Pressable } from '../../components/ui/Motion';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { ThemeColors } from '../../theme/colors';
 import { useAppTheme, useThemedStyles } from '../../theme/ThemeProvider';
@@ -48,6 +51,30 @@ export function MyServiceCard({
   onAcknowledge?: () => void;
 }) {
   const styles = useThemedStyles(createStyles);
+  const { refresh } = useProviderState();
+  const feedback = useFeedback();
+  const [deleting, setDeleting] = useState(false);
+  const deleteLock = useRef(false);
+  const deleteUnpublished = async () => {
+    if (deleteLock.current) return;
+    deleteLock.current = true;
+    setDeleting(true);
+    try {
+      await photoRequest(
+        `/v1/services/${encodeURIComponent(listing.id)}/unpublished`,
+        { method: 'DELETE' },
+      );
+      await refresh();
+    } catch (error) {
+      feedback.show(
+        'تعذر حذف الخدمة',
+        error instanceof Error ? error.message : 'جرّب تاني.',
+      );
+    } finally {
+      deleteLock.current = false;
+      setDeleting(false);
+    }
+  };
   const [reviewExpanded, setReviewExpanded] = useState(false);
   const { colors, resolved } = useAppTheme();
   const dark = resolved === 'dark';
@@ -354,7 +381,9 @@ export function MyServiceCard({
             <PrivatePhotoPreview candidateId={listing.photoCandidateId} />
           ) : null}
           <View style={styles.copy}>
-            <Text style={[styles.photoReviewHeading, { color: colors.warning }]}>
+            <Text
+              style={[styles.photoReviewHeading, { color: colors.warning }]}
+            >
               {listing.photoAction === 'remove'
                 ? 'طلب إزالة الصورة قيد المراجعة'
                 : 'صورة جديدة قيد المراجعة'}
@@ -445,6 +474,35 @@ export function MyServiceCard({
       {listing.dataSource === 'firestore' &&
       listing.publicationStatus === 'published' ? (
         <ConfirmDetailsAction listing={listing} />
+      ) : null}
+      {listing.publicationStatus !== 'published' &&
+      listing.publicationStatus !== 'unpublished' &&
+      (listing.status === 'pending' || listing.status === 'rejected') ? (
+        <Pressable
+          accessibilityRole="button"
+          disabled={deleting}
+          accessibilityState={{ disabled: deleting, busy: deleting }}
+          accessibilityLabel="حذف الخدمة نهائيًا"
+          style={[styles.action, { borderColor: colors.error, borderWidth: 1 }]}
+          onPress={() =>
+            feedback.show(
+              'حذف الخدمة نهائيًا؟',
+              'هنمسح الطلب وبياناته وصوره. مش هتقدر ترجعهم بعد الحذف.',
+              [
+                { text: 'رجوع', style: 'cancel' },
+                {
+                  text: 'حذف نهائي',
+                  style: 'destructive',
+                  onPress: () => void deleteUnpublished(),
+                },
+              ],
+            )
+          }
+        >
+          <Text style={[styles.actionText, { color: colors.error }]}>
+            {deleting ? 'بنحذف الخدمة…' : 'حذف الخدمة نهائيًا'}
+          </Text>
+        </Pressable>
       ) : null}
       {listing.status !== 'pending' ? (
         <View style={styles.actions}>

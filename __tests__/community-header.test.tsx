@@ -1,3 +1,4 @@
+import * as ReactNative from 'react-native';
 import { afterEach, expect, it, jest } from '@jest/globals';
 import {
   AccessibilityInfo,
@@ -106,4 +107,26 @@ it('tracks continuous scrollY offsets in useCompactHeader without oscillating co
   });
   expect(result.current.scrollY.value).toBe(16);
   expect(result.current.compact).toBe(false);
+});
+
+it('keeps branding and page headings on one fitted line at large Android font sizes', async () => {
+  jest
+    .spyOn(ReactNative, 'useWindowDimensions')
+    .mockReturnValue({ width: 320, height: 720, scale: 2, fontScale: 2 });
+  await render(
+    <CommunityHeader
+      signedIn
+      pageTitle="استكشف الخدمات"
+      compact
+      onAccount={() => {}}
+    />,
+  );
+  for (const text of [
+    screen.getByText('منشأة العمار'),
+    screen.getByRole('header', { name: 'استكشف الخدمات' }),
+  ]) {
+    expect(text.props.numberOfLines).toBe(1);
+    expect(text.props.adjustsFontSizeToFit).toBe(true);
+    expect(text.props.maxFontSizeMultiplier).toBe(1.3);
+  }
 });

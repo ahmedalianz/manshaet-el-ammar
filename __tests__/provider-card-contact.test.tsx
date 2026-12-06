@@ -86,7 +86,7 @@ describe('discovery card contact actions', () => {
     const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
     await setup(providers[0]);
     const button = screen.getByRole('button', {
-      name: 'رقم التواصل مش متاح دلوقتي',
+      name: 'رقم الموبايل مش متاح دلوقتي',
     });
     expect(button.props.accessibilityState.disabled).toBe(true);
     await fireEvent.press(button);
@@ -101,7 +101,7 @@ describe('discovery card contact actions', () => {
       screen.getByRole('button', { name: `اتصال بـ ${real.name}` }),
     );
     expect(open).not.toHaveBeenCalled();
-    expect(screen.getByText('رقم التواصل مش متاح دلوقتي')).toBeTruthy();
+    expect(screen.getByText('رقم الموبايل مش متاح دلوقتي')).toBeTruthy();
   });
 });
 

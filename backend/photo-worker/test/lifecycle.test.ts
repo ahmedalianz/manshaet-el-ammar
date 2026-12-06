@@ -5,6 +5,7 @@ import {
   cleanupAssets,
   cleanupService,
   deleteAccount,
+  deleteUnpublishedService,
   reconcileOrphans,
   reserve,
   restorePhoto,
@@ -730,5 +731,59 @@ test('deleteAccount caps immediate Cloudinary destroys at 6, leaves failed/overf
     assert.equal(db.docs['photoUploadQuotas/owner'], undefined);
   } finally {
     stub.mock.restore();
+  }
+});
+
+test('rejected create can upload on resubmission with its original service ID', async () => {
+  const db = new MemoryStore({
+    'requestSlots/provider-original': { ownerId: 'owner', requestId: 'original' },
+    'serviceRequests/original': { ownerId: 'owner', providerId: 'provider-original', type: 'create', status: 'rejected' },
+  });
+  const result = await reserve(req({ serviceId: 'provider-original', submissionId: 'retry' }), env, db.asStore(), 'owner');
+  assert.ok(result.candidateId);
+  assert.equal(db.docs[`servicePhotos/${result.candidateId}`].ownerId, 'owner');
+  assert.equal(db.docs[`servicePhotos/${result.candidateId}`].submissionId, 'retry');
+});
+
+test('rejected-create retry cannot bypass ownership, service identity or pending review', async () => {
+  for (const override of [{ ownerId: 'other' }, { providerId: 'different' }, { status: 'pending' }, { type: 'update' }]) {
+    const db = new MemoryStore({
+      'requestSlots/provider-original': { ownerId: 'owner', requestId: 'original' },
+      'serviceRequests/original': { ownerId: 'owner', providerId: 'provider-original', type: 'create', status: 'rejected', ...override },
+    });
+    await assert.rejects(reserve(req({ serviceId: 'provider-original', submissionId: 'retry' }), env, db.asStore(), 'owner'), e => e instanceof HttpError && e.status === 403);
+    assert.equal(db.docs['photoUploadQuotas/owner'], undefined);
+  }
+});
+
+test('owner permanently deletes only pending or rejected never-published services', async () => {
+  for (const status of ['pending', 'rejected']) {
+    const db = new MemoryStore({
+      'requestSlots/shop': { ownerId: 'owner', requestId: 'r1' },
+      'serviceRequests/r1': { ownerId: 'owner', providerId: 'shop', type: 'create', status },
+      'serviceRequests/r1/scheduleValidation/0': { ownerId: 'owner' },
+    });
+    await deleteUnpublishedService(db.asStore(), 'shop', 'owner');
+    assert.equal(db.docs['serviceRequests/r1'], undefined);
+    assert.equal(db.docs['requestSlots/shop'], undefined);
+    assert.equal(db.docs['serviceRequests/r1/scheduleValidation/0'], undefined);
+    assert.equal(db.docs['photoServiceCleanupJobs/withdraw-shop'].state, 'pending');
+    await deleteUnpublishedService(db.asStore(), 'shop', 'owner');
+  }
+});
+test('withdrawal rejects strangers, approved requests, published and archived services', async () => {
+  const base = {
+    'requestSlots/shop': { ownerId: 'owner', requestId: 'r1' },
+    'serviceRequests/r1': { ownerId: 'owner', providerId: 'shop', type: 'create', status: 'pending' },
+  };
+  await assert.rejects(deleteUnpublishedService(new MemoryStore(base).asStore(), 'shop', 'stranger'));
+  for (const extra of [
+    { 'providers/shop': { ownerId: 'owner' } },
+    { 'archivedProviders/shop': { ownerId: 'owner' } },
+    { 'serviceRequests/r1': { ...base['serviceRequests/r1'], status: 'approved' } },
+  ]) {
+    const db = new MemoryStore({ ...base, ...extra });
+    await assert.rejects(deleteUnpublishedService(db.asStore(), 'shop', 'owner'));
+    assert.ok(db.docs['serviceRequests/r1']);
   }
 });

@@ -297,7 +297,7 @@ function ExploreScreenContent() {
           keyExtractor={(provider) => provider.id}
           renderItem={({ item }) => (
             <ProviderCard
-              presentation="illustrated"
+              presentation="compact"
               provider={item}
               category={categories.find(
                 (category) => category.id === item.categoryId,

@@ -305,14 +305,14 @@ export function ServiceForm({
           epoch.current === draftEpoch(userId) &&
           writingVersion === JSON.stringify(draftSnapshot.current)
         ) {
-          setDraftStatus('المسودة اتحفظت على الجهاز.');
+          setDraftStatus('حفظنا اللي كتبته على الجهاز عشان تكمّل بعدين.');
           setDraftStorageError('');
         }
       })
       .catch((error: unknown) => {
         if (mounted.current)
           setDraftStorageError(
-            'مش قادرين نحفظ المسودة. سيب الصفحة مفتوحة وجرّب تاني.',
+            'مش قادرين نحفظ اللي كتبته. سيب الصفحة مفتوحة وجرّب تاني.',
           );
         throw error;
       });
@@ -331,7 +331,7 @@ export function ServiceForm({
     } catch (error) {
       draftCleared.current = false;
       if (mounted.current)
-        setDraftStorageError('مش قادرين نمسح المسودة من الجهاز. جرّب تاني.');
+        setDraftStorageError('مش قادرين نمسح البيانات المحفوظة من الجهاز. جرّب تاني.');
       throw error;
     }
   };
@@ -356,7 +356,7 @@ export function ServiceForm({
           if (!new File(restoredPhoto.localUri).exists) {
             restoredPhoto = { action: 'keep' };
             setDraftStorageError(
-              'ملف الصورة المحفوظ في المسودة مبقاش موجود. اختار الصورة تاني لو حابب.',
+              'الصورة اللي كنت مختارها مبقتش موجودة على الجهاز. اختارها تاني لو حابب.',
             );
           }
         } catch {
@@ -408,9 +408,9 @@ export function ServiceForm({
           return;
         }
         feedbackRef.current.show(
-          stale ? 'الخدمة اتحدثت بعد المسودة' : 'نكمل المسودة؟',
+          stale ? 'بيانات الخدمة اتغيّرت' : 'كمّل الخدمة اللي كنت بتضيفها',
           stale
-            ? 'البيانات المنشورة اتغيرت. راجع الفرق قبل استعادة المسودة:\n' +
+            ? 'البيانات المنشورة اتغيرت من آخر مرة كنت بتعدّل فيها. راجع الفرق قبل ما تكمّل:\n' +
                 changedFields(
                   comparableServiceValues(
                     initialRef.current,
@@ -420,24 +420,24 @@ export function ServiceForm({
                 )
                   .map(
                     (key) =>
-                      `${fieldLabels[key]} — الحالي: ${fieldValue(initialRef.current, key)} / المسودة: ${fieldValue(draft.values, key)}`,
+                      `${fieldLabels[key]} — الحالي: ${fieldValue(initialRef.current, key)} / اللي كنت كاتبه: ${fieldValue(draft.values, key)}`,
                   )
                   .join('\n')
-            : 'في بيانات محفوظة على الجهاز تقدر تكملها.',
+            : 'كان عندك خدمة لسه مكمّلتهاش. حفظنا اللي كتبته على الجهاز عشان تكمّل من مكان ما وقفت.',
           [
             {
-              text: 'حذف المسودة',
+              text: 'مسح البيانات المحفوظة',
               style: 'destructive',
               onPress: () => {
                 hadSavedDraft.current = false;
                 void discardDraft(userId, draftKey).catch(() =>
-                  setDraftStorageError('مش قادرين نمسح المسودة. جرّب تاني.'),
+                  setDraftStorageError('مش قادرين نمسح البيانات المحفوظة. جرّب تاني.'),
                 );
                 draftEnabled.current = true;
               },
             },
             {
-              text: 'استعادة المسودة',
+              text: 'كمّل من مكان ما وقفت',
               onPress: () => restoreLoadedDraft(draft),
             },
           ],
@@ -445,7 +445,7 @@ export function ServiceForm({
         );
       })
       .catch(() => {
-        if (active) setDraftStorageError('مش قادرين نقرأ المسودة المحفوظة.');
+        if (active) setDraftStorageError('مش قادرين نفتح البيانات اللي كنت كاتبها. جرّب تاني.');
         draftEnabled.current = true;
       });
     return () => {
@@ -466,7 +466,7 @@ export function ServiceForm({
         photoDraft,
       )
     )
-      setDraftStatus('بنحفظ المسودة...');
+      setDraftStatus('بنحفظ اللي كتبته…');
     if (autosaveTimer.current) clearTimeout(autosaveTimer.current);
     autosaveTimer.current = setTimeout(() => {
       autosaveTimer.current = null;
@@ -522,11 +522,11 @@ export function ServiceForm({
       }
       feedback.show(
         'إلغاء التغييرات؟',
-        'تقدر تحتفظ بالمسودة على الجهاز أو تلغي التغييرات.',
+        'نحفظ اللي كتبته على الجهاز عشان تكمّل بعدين؟',
         [
           { text: 'كمّل التعديل', style: 'cancel' },
           {
-            text: 'حفظ المسودة والخروج',
+            text: 'احفظ واخرج',
             onPress: () => {
               void flushDraft()
                 .then(() => {
@@ -617,7 +617,7 @@ export function ServiceForm({
     const activePhoto = overridePhoto ?? photoDraft;
     if (offlineDraftOnly) {
       setSubmitError(
-        'المسودة محفوظة للتعديل بس. حدّث بيانات حسابك بعد رجوع الإنترنت قبل الإرسال.',
+        'اللي كتبته محفوظ على الجهاز. حدّث بيانات حسابك بعد رجوع الإنترنت قبل الإرسال.',
       );
       return;
     }
@@ -838,7 +838,7 @@ export function ServiceForm({
       } catch {
         feedback.show(
           adminDirect ? 'تم حفظ الخدمة' : 'طلبك اتبعت',
-          'بس مش قادرين نمسح المسودة من الجهاز دلوقتي.',
+          'بس مش قادرين نمسح البيانات المحفوظة من الجهاز دلوقتي.',
         );
       }
       completedRef.current = true;
@@ -1225,7 +1225,7 @@ export function ServiceForm({
             ) : null}
             {offlineDraftOnly ? (
               <Text style={styles.body}>
-                بتعدّل مسودة على الجهاز. حدّث بيانات حسابك بعد رجوع الإنترنت قبل
+                بتكمّل بيانات محفوظة على الجهاز. حدّث بيانات حسابك بعد رجوع الإنترنت قبل
                 الإرسال.
               </Text>
             ) : null}

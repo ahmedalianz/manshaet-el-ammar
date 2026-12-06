@@ -1,16 +1,10 @@
+import Svg, { Path } from 'react-native-svg';
 import { ApprovedPhoto } from '../../photos/ApprovedPhoto';
 import { FavoriteButton } from '../../local/FavoriteButton';
 import { MotionPressable as Pressable } from '../../../components/ui/Motion';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import {
-  I18nManager,
-  StyleSheet,
-  Text,
-  View,
-  useWindowDimensions,
-} from 'react-native';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
-import { useId, type ReactNode } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { type ReactNode } from 'react';
 import { categoryImages } from '../data/categoryImages';
 
 import type { ThemeColors } from '../../../theme/colors';
@@ -34,18 +28,24 @@ export function ProviderCard({
   provider: ServiceProvider;
   category?: ServiceCategory;
   onPress: () => void;
-  presentation?: 'default' | 'home' | 'directory' | 'illustrated';
+  presentation?: 'default' | 'home' | 'directory' | 'illustrated' | 'compact';
   managementActions?: ReactNode;
 }) {
-  const gradientId = useId().replace(/:/g, '');
   const home = presentation === 'home';
   const photo =
     presentation === 'illustrated'
       ? provider.placePhoto?.thumbnailUrl || categoryImages[provider.categoryId]
       : undefined;
-  const { width, fontScale } = useWindowDimensions();
-  const stackedPhoto = width < 360 || fontScale >= 1.4;
-  const { colors } = useAppTheme();
+  const { colors, resolved } = useAppTheme();
+  const dark = resolved === 'dark';
+  const tint =
+    category?.group === 'health'
+      ? colors.categoryLavender
+      : category?.group === 'trades' && provider.categoryId !== 'appliances'
+        ? colors.categorySand
+        : colors.categoryBlue;
+  const callColor = dark ? '#9DCAFF' : '#0865AE';
+  const whatsappColor = dark ? '#84D5AD' : '#087D3D';
   const styles = useThemedStyles(createStyles);
   const phoneAvailable = Boolean(providerContactNumber(provider));
   const whatsappAvailable = Boolean(
@@ -60,6 +60,133 @@ export function ProviderCard({
   const location = provider.address?.trim();
   const displayLocation =
     provider.serviceMode === 'mobile' ? 'خدمة متنقلة' : location;
+  if (presentation === 'compact') {
+    return (
+      <View style={styles.compactCard}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`تفاصيل ${provider.name}`}
+          onPress={onPress}
+          style={styles.compactPhotoButton}
+        >
+          <ApprovedPhoto
+            lazy
+            uri={provider.placePhoto?.thumbnailUrl}
+            fallback={categoryImages[provider.categoryId]}
+            fallbackElement={
+              <CategoryIcon icon={category?.icon ?? 'briefcase-outline'} />
+            }
+            style={styles.compactPhoto}
+            accessibilityLabel={
+              provider.placePhoto
+                ? `صورة مكان خدمة ${provider.name}`
+                : `صورة توضيحية لقسم ${category?.name ?? 'الخدمة'}`
+            }
+          />
+        </Pressable>
+        <View style={styles.compactBody}>
+          <View style={styles.headerRow}>
+            <Pressable
+              accessible={false}
+              onPress={onPress}
+              style={styles.header}
+            >
+              <Text numberOfLines={2} style={styles.compactName}>
+                {provider.name}
+              </Text>
+              <Text numberOfLines={1} style={styles.serviceTitle}>
+                {provider.serviceTitle}
+              </Text>
+              {displayLocation ? (
+                <View style={styles.addressRow}>
+                  <MaterialCommunityIcons
+                    name="map-marker-outline"
+                    size={16}
+                    color={colors.muted}
+                    accessibilityElementsHidden
+                  />
+                  <Text numberOfLines={1} style={styles.address}>
+                    {displayLocation}
+                  </Text>
+                </View>
+              ) : null}
+            </Pressable>
+            <FavoriteButton provider={provider} iconOnly />
+          </View>
+          {provider.cachedAt ? (
+            <Text style={styles.address}>بيانات محفوظة</Text>
+          ) : null}
+          {provider.dataSource !== 'firestore' ? (
+            <Text style={styles.address}>بيانات تجريبية</Text>
+          ) : null}
+          <View style={styles.compactActions}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`عرض تفاصيل ${provider.name}`}
+              onPress={onPress}
+              style={styles.detailsButton}
+            >
+              <MaterialCommunityIcons
+                name="chevron-left"
+                size={20}
+                color={colors.primaryDark}
+                accessibilityElementsHidden
+              />
+              <Text style={styles.categoryLabel}>التفاصيل</Text>
+            </Pressable>
+            <View style={styles.compactContacts}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={
+                  phoneAvailable
+                    ? `اتصال بـ ${provider.name}`
+                    : 'رقم التواصل غير متاح'
+                }
+                accessibilityState={{ disabled: !phoneAvailable || busy, busy }}
+                disabled={!phoneAvailable || busy}
+                onPress={() => void performContact('call')}
+                style={[
+                  styles.compactContact,
+                  {
+                    backgroundColor: dark ? '#233F59' : '#E4F1FF',
+                    opacity: phoneAvailable ? 1 : 0.4,
+                  },
+                ]}
+              >
+                <MaterialCommunityIcons
+                  name="phone-outline"
+                  size={23}
+                  color={callColor}
+                  accessibilityElementsHidden
+                />
+              </Pressable>
+              {whatsappAvailable ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`واتساب ${provider.name}`}
+                  disabled={busy}
+                  accessibilityState={{ disabled: busy, busy }}
+                  onPress={() => void performContact('whatsapp')}
+                  style={[
+                    styles.compactContact,
+                    { backgroundColor: dark ? '#204337' : '#E2F6EC' },
+                  ]}
+                >
+                  <MaterialCommunityIcons
+                    name="whatsapp"
+                    size={24}
+                    color={whatsappColor}
+                    accessibilityElementsHidden
+                  />
+                </Pressable>
+              ) : null}
+            </View>
+          </View>
+          {managementActions}
+        </View>
+      </View>
+    );
+  }
   const content = (
     <>
       <View style={styles.headerRow}>
@@ -73,33 +200,58 @@ export function ProviderCard({
           }}
           style={({ pressed }) => [styles.header, pressed && styles.pressed]}
         >
-          <View style={styles.topRow}>
+          <View style={[styles.topRow, home && styles.homeTopRow]}>
             {!photo ? (
-              provider.placePhoto?.thumbnailUrl ? (
+              provider.placePhoto?.thumbnailUrl ||
+              provider.categoryId === 'other' ? (
                 <ApprovedPhoto
                   lazy
-                  uri={provider.placePhoto.thumbnailUrl}
+                  uri={provider.placePhoto?.thumbnailUrl}
                   fallback={categoryImages[provider.categoryId]}
                   fallbackElement={
-                    <CategoryIcon icon={category?.icon ?? 'briefcase-outline'} />
+                    <CategoryIcon
+                      icon={category?.icon ?? 'briefcase-outline'}
+                    />
                   }
-                  style={{ width: 48, height: 48, borderRadius: 14 }}
-                  accessibilityLabel={`صورة مكان خدمة ${provider.name}`}
+                  style={
+                    home
+                      ? styles.homeIcon
+                      : { width: 48, height: 48, borderRadius: 14 }
+                  }
+                  accessibilityLabel={
+                    provider.placePhoto
+                      ? `صورة مكان خدمة ${provider.name}`
+                      : 'شعار منشأة العمار'
+                  }
                 />
+              ) : home ? (
+                <View style={[styles.homeIcon, { backgroundColor: tint }]}>
+                  <MaterialCommunityIcons
+                    name={category?.icon ?? 'briefcase-outline'}
+                    size={32}
+                    color={colors.primaryDark}
+                    accessibilityElementsHidden
+                  />
+                </View>
               ) : (
                 <CategoryIcon icon={category?.icon ?? 'briefcase-outline'} />
               )
             ) : null}
-            <View style={styles.details}>
-              <Text style={styles.name}>{provider.name}</Text>
-              <Text numberOfLines={2} style={styles.serviceTitle}>
+            <View style={[styles.details, home && styles.homeDetails]}>
+              <Text style={[styles.name, home && styles.homeName]}>
+                {provider.name}
+              </Text>
+              <Text
+                numberOfLines={2}
+                style={[styles.serviceTitle, home && styles.homeServiceTitle]}
+              >
                 {provider.serviceTitle}
               </Text>
               {displayLocation ? (
                 <View style={styles.addressRow}>
                   <MaterialCommunityIcons
                     name="map-marker-outline"
-                    size={14}
+                    size={home ? 17 : 14}
                     color={colors.muted}
                     accessibilityElementsHidden
                   />
@@ -116,7 +268,9 @@ export function ProviderCard({
             </View>
           ) : null}
         </Pressable>
-        <FavoriteButton provider={provider} iconOnly />
+        <View style={home ? styles.homeFavorite : undefined}>
+          <FavoriteButton provider={provider} iconOnly />
+        </View>
       </View>
       {provider.cachedAt ? (
         <Text style={styles.address}>
@@ -124,7 +278,19 @@ export function ProviderCard({
           {new Date(provider.cachedAt).toLocaleDateString('ar-EG')}
         </Text>
       ) : null}
-      <View style={styles.actions}>
+      <View style={[styles.actions, home && styles.homeActions]}>
+        {home && category ? (
+          <View style={[styles.categoryBadge, { backgroundColor: tint }]}>
+            <MaterialCommunityIcons
+              name={category.icon}
+              size={20}
+              color={colors.primaryDark}
+              accessibilityElementsHidden
+            />
+            <Text style={styles.categoryLabel}>{category.name}</Text>
+          </View>
+        ) : null}
+        {home ? <View style={styles.actionDivider} /> : null}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={
@@ -138,21 +304,40 @@ export function ProviderCard({
             event?.stopPropagation();
             void performContact('call');
           }}
-          style={[styles.actionDisabled, phoneAvailable && styles.callEnabled]}
+          style={[
+            styles.actionDisabled,
+            phoneAvailable && styles.callEnabled,
+            home && styles.homeContact,
+            home && {
+              backgroundColor: phoneAvailable
+                ? dark
+                  ? '#233F59'
+                  : '#E4F1FF'
+                : colors.surfaceLow,
+            },
+          ]}
         >
           <MaterialCommunityIcons
             name="phone-outline"
-            size={17}
-            color={phoneAvailable ? colors.onPrimary : colors.muted}
+            size={home ? 25 : 17}
+            color={
+              phoneAvailable
+                ? home
+                  ? callColor
+                  : colors.onPrimary
+                : colors.muted
+            }
           />
-          <Text
-            style={[
-              styles.actionDisabledText,
-              phoneAvailable && { color: colors.onPrimary },
-            ]}
-          >
-            {phoneAvailable ? 'اتصال' : 'اتصال غير متاح'}
-          </Text>
+          {!home ? (
+            <Text
+              style={[
+                styles.actionDisabledText,
+                phoneAvailable && { color: colors.onPrimary },
+              ]}
+            >
+              {phoneAvailable ? 'اتصال' : 'اتصال غير متاح'}
+            </Text>
+          ) : null}
         </Pressable>
         {whatsappAvailable ? (
           <Pressable
@@ -164,18 +349,28 @@ export function ProviderCard({
               event?.stopPropagation();
               void performContact('whatsapp');
             }}
-            style={[styles.actionDisabled, styles.whatsappEnabled]}
+            style={[
+              styles.actionDisabled,
+              styles.whatsappEnabled,
+              home && styles.homeContact,
+              home && { backgroundColor: dark ? '#204337' : '#E2F6EC' },
+            ]}
           >
             <MaterialCommunityIcons
               name="whatsapp"
-              size={17}
-              color={colors.primaryDark}
+              size={home ? 25 : 17}
+              color={home ? whatsappColor : colors.primaryDark}
             />
-            <Text
-              style={[styles.actionDisabledText, { color: colors.primaryDark }]}
-            >
-              واتساب
-            </Text>
+            {!home ? (
+              <Text
+                style={[
+                  styles.actionDisabledText,
+                  { color: colors.primaryDark },
+                ]}
+              >
+                واتساب
+              </Text>
+            ) : null}
           </Pressable>
         ) : null}
       </View>
@@ -191,7 +386,7 @@ export function ProviderCard({
           pointerEvents="none"
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
-          style={[styles.photoBackdrop, stackedPhoto && styles.quietBackdrop]}
+          style={styles.photoBackdrop}
         >
           <ApprovedPhoto
             lazy
@@ -200,44 +395,8 @@ export function ProviderCard({
             accessible={false}
             style={styles.photo}
           />
-          <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
-            <Defs>
-              <LinearGradient
-                id={gradientId}
-                x1={I18nManager.isRTL ? '0' : '1'}
-                y1="0"
-                x2={I18nManager.isRTL ? '1' : '0'}
-                y2="0"
-              >
-                <Stop
-                  offset="0"
-                  stopColor={colors.surface}
-                  stopOpacity="0.05"
-                />
-                <Stop
-                  offset="0.3"
-                  stopColor={colors.surface}
-                  stopOpacity="0.12"
-                />
-                <Stop
-                  offset="0.7"
-                  stopColor={colors.surface}
-                  stopOpacity="0.88"
-                />
-                <Stop offset="1" stopColor={colors.surface} stopOpacity="1" />
-              </LinearGradient>
-            </Defs>
-            <Rect width="100%" height="100%" fill={`url(#${gradientId})`} />
-          </Svg>
         </View>
-        <View
-          style={[
-            styles.illustratedContent,
-            stackedPhoto && styles.expandedContent,
-          ]}
-        >
-          {content}
-        </View>
+        <View style={styles.illustratedContent}>{content}</View>
       </View>
     );
   }
@@ -246,8 +405,32 @@ export function ProviderCard({
       testID="home-provider-card"
       accessible={false}
       onPress={onPress}
-      style={[styles.card, styles.homeCard]}
+      style={[styles.card, styles.homeCard, { borderColor: tint }]}
     >
+      <View
+        pointerEvents="none"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={styles.homeWave}
+      >
+        <Svg
+          width="100%"
+          height="90"
+          viewBox="0 0 400 90"
+          preserveAspectRatio="none"
+        >
+          <Path
+            d="M0 90 C130 100 170 55 270 68 S360 72 400 10 L400 90Z"
+            fill={tint}
+            opacity={0.55}
+          />
+          <Path
+            d="M310 90 C355 78 355 30 400 0 L400 90Z"
+            fill={tint}
+            opacity={0.7}
+          />
+        </Svg>
+      </View>
       {content}
     </Pressable>
   ) : (
@@ -259,6 +442,70 @@ export function ProviderCard({
 
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
+    compactCard: {
+      flexDirection: 'row',
+      alignItems: 'stretch',
+      gap: 12,
+      padding: 8,
+      borderRadius: 20,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    compactPhotoButton: {
+      width: '28%',
+      maxWidth: 112,
+      minHeight: 112,
+      borderRadius: 15,
+      overflow: 'hidden',
+      backgroundColor: colors.surfaceContainer,
+    },
+    compactPhoto: {
+      position: 'absolute',
+      top: 0,
+      bottom: 0,
+      left: 0,
+      right: 0,
+      borderRadius: 15,
+    },
+    compactBody: {
+      flex: 1,
+      minWidth: 0,
+      justifyContent: 'space-between',
+      gap: 6,
+    },
+    compactName: {
+      ...typography.title,
+      color: colors.textPrimary,
+      writingDirection: 'rtl',
+      textAlign: 'auto',
+      fontSize: 18,
+      lineHeight: 27,
+    },
+    compactActions: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 6,
+    },
+    compactContacts: { flexDirection: 'row', gap: 6 },
+    compactContact: {
+      minWidth: 44,
+      minHeight: 44,
+      borderRadius: 17,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    detailsButton: {
+      minHeight: 44,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 2,
+      paddingHorizontal: 8,
+      borderRadius: 22,
+      backgroundColor: colors.surfaceContainer,
+    },
     card: {
       padding: 14,
       gap: spacing.sm,
@@ -274,11 +521,67 @@ const createStyles = (colors: ThemeColors) =>
       borderColor: colors.divider,
     },
     homeCard: {
-      gap: spacing.sm,
-      padding: spacing.sm + spacing.xs,
-      borderRadius: 15,
+      gap: 18,
+      padding: 16,
+      borderRadius: 24,
       borderWidth: 1,
-      borderColor: colors.border,
+      overflow: 'hidden',
+      elevation: 2,
+      shadowColor: '#173C55',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.07,
+      shadowRadius: 10,
+    },
+    homeWave: {
+      position: 'absolute',
+      bottom: 0,
+      left: 0,
+      right: 0,
+      height: 90,
+    },
+    homeTopRow: { gap: 12 },
+    homeIcon: {
+      width: 56,
+      height: 56,
+      borderRadius: 18,
+      alignItems: 'center',
+      justifyContent: 'center',
+      overflow: 'hidden',
+      flexShrink: 0,
+    },
+    homeDetails: { gap: 4 },
+    homeName: { flex: 0, fontSize: 20, lineHeight: 30 },
+    homeServiceTitle: { fontSize: 16, lineHeight: 25 },
+    homeFavorite: { backgroundColor: colors.surfaceLow, borderRadius: 24 },
+    homeActions: { flexWrap: 'wrap', alignItems: 'center', gap: 10 },
+    categoryBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      borderRadius: 22,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      marginEnd: 'auto',
+      maxWidth: '100%',
+    },
+    categoryLabel: {
+      ...typography.caption,
+      color: colors.primaryDark,
+      flexShrink: 1,
+      writingDirection: 'rtl',
+    },
+    actionDivider: {
+      height: 24,
+      width: 1,
+      backgroundColor: colors.border,
+      marginHorizontal: 4,
+    },
+    homeContact: {
+      flex: 0,
+      width: 48,
+      height: 48,
+      borderRadius: 18,
+      paddingHorizontal: 0,
     },
     managementActions: {
       flexDirection: 'row',
@@ -295,20 +598,11 @@ const createStyles = (colors: ThemeColors) =>
       borderColor: colors.border,
     },
     illustratedContent: {
-      marginEnd: 76,
       padding: spacing.sm + spacing.xs,
       gap: spacing.sm,
       minWidth: 0,
     },
-    expandedContent: { marginEnd: 0 },
-    photoBackdrop: {
-      position: 'absolute',
-      end: 0,
-      top: 0,
-      bottom: 0,
-      width: '43%',
-    },
-    quietBackdrop: { opacity: 0.12 },
+    photoBackdrop: { position: 'relative', width: '100%', height: 150 },
     photo: {
       position: 'absolute',
       top: 0,

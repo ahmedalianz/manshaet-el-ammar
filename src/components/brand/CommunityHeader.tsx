@@ -152,6 +152,10 @@ export function CommunityHeader({
         </Animated.View>
         <View style={styles.copy}>
           <Animated.Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.75}
+            maxFontSizeMultiplier={1.3}
             style={[
               styles.name,
               titleStyle,
@@ -170,6 +174,10 @@ export function CommunityHeader({
             }
           >
             <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
+              maxFontSizeMultiplier={1.3}
               onLayout={({ nativeEvent }) => {
                 const height = nativeEvent.layout.height;
                 if (height > 0 && Math.abs(height - subtitleHeight) > 0.5)

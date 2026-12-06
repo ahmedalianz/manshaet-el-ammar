@@ -7,7 +7,7 @@ export function providerShareText(provider: ServiceProvider) {
   return [
     provider.name,
     provider.serviceTitle,
-    `موبايل: ${provider.phone}`,
+    `رقم التواصل: ${provider.phone}`,
     provider.whatsapp ? `واتساب: ${provider.whatsapp}` : '',
     location,
     provider.cachedAt

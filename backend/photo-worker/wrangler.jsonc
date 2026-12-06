@@ -1,12 +1,14 @@
 {
-  // ...
+  "name": "ammar-service-photos",
+  "main": "src/index.ts",
+  "triggers": { "crons": ["0 * * * *"] },
+  "compatibility_date": "2026-11-17",
   "vars": {
     "ALLOWED_ORIGINS": "",
-    "CLOUDINARY_API_KEY": "885928476987492",
+    "CLOUDINARY_API_KEY": "591681554985658",
     "CLOUDINARY_CLOUD_NAME": "sx5exugy",
     "FIREBASE_CLIENT_EMAIL": "photo-worker@manshyat-amar.iam.gserviceaccount.com",
     "FIREBASE_PROJECT_ID": "manshyat-amar",
     "UPLOADS_ENABLED": "true"
   }
-  // ...
 }

@@ -1,13 +1,22 @@
 import { beforeEach, afterEach, expect, it, jest } from '@jest/globals';
+import { FeedbackProvider } from '../src/components/ui/Feedback';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState, type AppStateStatus } from 'react-native';
-import { act, fireEvent, render, screen, waitFor } from './helpers/render';
+import {
+  act,
+  fireEvent,
+  render as themedRender,
+  screen,
+  waitFor,
+} from './helpers/render';
 import MyServices from '../src/app/(tabs)/my-services';
 import { providers } from './fixtures/providers';
 import type {
   ProviderListing,
   ServiceRequest,
 } from '../src/features/provider/types';
+const render: typeof themedRender = (element, options) => themedRender(element, { ...options, wrapper: FeedbackProvider });
+
 const mockRefresh = jest.fn<() => Promise<void>>().mockResolvedValue();
 let mockFocused = true;
 const listing: ProviderListing = {

@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
-import { useWindowDimensions } from 'react-native';
+import { View, Text, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { typography } from '../../theme/typography';
@@ -21,6 +21,21 @@ export default function TabLayout() {
       screenOptions={{
         headerShown: false,
         tabBarLabelStyle: typography.caption,
+        tabBarLabel: ({ focused, color, children }) => (
+          <Text
+            style={[
+              typography.caption,
+              {
+                color,
+                fontFamily: focused
+                  ? typography.button.fontFamily
+                  : typography.caption.fontFamily,
+              },
+            ]}
+          >
+            {children}
+          </Text>
+        ),
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.muted,
         tabBarStyle: {
@@ -39,12 +54,31 @@ export default function TabLayout() {
         name="index"
         options={{
           title: 'الرئيسية',
-          tabBarIcon: ({ color, size }) => (
-            <MaterialCommunityIcons
-              name="home-outline"
-              color={typeof color === 'string' ? color : colors.primary}
-              size={size}
-            />
+          tabBarIcon: ({ focused, color, size }) => (
+            <View
+              style={{
+                width: 56,
+                height: 32,
+                borderRadius: 16,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: focused
+                  ? colors.actionBackground
+                  : 'transparent',
+              }}
+            >
+              <MaterialCommunityIcons
+                name={focused ? 'home' : 'home-outline'}
+                color={
+                  focused
+                    ? colors.onPrimary
+                    : typeof color === 'string'
+                      ? color
+                      : colors.muted
+                }
+                size={size}
+              />
+            </View>
           ),
           tabBarAccessibilityLabel: 'الرئيسية',
         }}
@@ -52,15 +86,34 @@ export default function TabLayout() {
       <Tabs.Screen
         name="explore"
         options={{
-          title: 'استكشف',
-          tabBarIcon: ({ color, size }) => (
-            <MaterialCommunityIcons
-              name="compass-outline"
-              color={typeof color === 'string' ? color : colors.primary}
-              size={size}
-            />
+          title: 'الخدمات',
+          tabBarIcon: ({ focused, color, size }) => (
+            <View
+              style={{
+                width: 56,
+                height: 32,
+                borderRadius: 16,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: focused
+                  ? colors.actionBackground
+                  : 'transparent',
+              }}
+            >
+              <MaterialCommunityIcons
+                name={focused ? 'compass' : 'compass-outline'}
+                color={
+                  focused
+                    ? colors.onPrimary
+                    : typeof color === 'string'
+                      ? color
+                      : colors.muted
+                }
+                size={size}
+              />
+            </View>
           ),
-          tabBarAccessibilityLabel: 'استكشف',
+          tabBarAccessibilityLabel: 'الخدمات',
         }}
       />
       <Tabs.Screen
@@ -68,12 +121,31 @@ export default function TabLayout() {
         options={{
           title: 'خدماتي',
           href: userId ? undefined : null,
-          tabBarIcon: ({ color, size }) => (
-            <MaterialCommunityIcons
-              name="briefcase-outline"
-              color={typeof color === 'string' ? color : colors.primary}
-              size={size}
-            />
+          tabBarIcon: ({ focused, color, size }) => (
+            <View
+              style={{
+                width: 56,
+                height: 32,
+                borderRadius: 16,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: focused
+                  ? colors.actionBackground
+                  : 'transparent',
+              }}
+            >
+              <MaterialCommunityIcons
+                name={focused ? 'briefcase' : 'briefcase-outline'}
+                color={
+                  focused
+                    ? colors.onPrimary
+                    : typeof color === 'string'
+                      ? color
+                      : colors.muted
+                }
+                size={size}
+              />
+            </View>
           ),
           tabBarAccessibilityLabel: 'خدماتي',
         }}
@@ -82,12 +154,31 @@ export default function TabLayout() {
         name="more"
         options={{
           title: 'المزيد',
-          tabBarIcon: ({ color, size }) => (
-            <MaterialCommunityIcons
-              name="dots-horizontal"
-              color={typeof color === 'string' ? color : colors.primary}
-              size={size}
-            />
+          tabBarIcon: ({ focused, color, size }) => (
+            <View
+              style={{
+                width: 56,
+                height: 32,
+                borderRadius: 16,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: focused
+                  ? colors.actionBackground
+                  : 'transparent',
+              }}
+            >
+              <MaterialCommunityIcons
+                name="dots-horizontal"
+                color={
+                  focused
+                    ? colors.onPrimary
+                    : typeof color === 'string'
+                      ? color
+                      : colors.muted
+                }
+                size={size}
+              />
+            </View>
           ),
           tabBarAccessibilityLabel: 'المزيد',
         }}

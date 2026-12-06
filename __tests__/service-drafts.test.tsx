@@ -63,7 +63,7 @@ it('autosaves after 750ms and never persists publication consent', async () => {
   const draft = await readDraft('draft-test-owner', 'new');
   expect(draft?.values.name).toBe('اسم المسودة');
   expect(draft).not.toHaveProperty('consent');
-  expect(screen.getByText('المسودة اتحفظت على الجهاز.')).toBeTruthy();
+  expect(screen.getByText('حفظنا اللي كتبته على الجهاز عشان تكمّل بعدين.')).toBeTruthy();
 });
 it('shows storage failure instead of claiming that a draft was saved', async () => {
   await render(<ServiceForm />);
@@ -85,10 +85,10 @@ it('shows storage failure instead of claiming that a draft was saved', async () 
   });
   await waitFor(() =>
     expect(
-      screen.getByText('مش قادرين نحفظ المسودة. سيب الصفحة مفتوحة وجرّب تاني.'),
+      screen.getByText('مش قادرين نحفظ اللي كتبته. سيب الصفحة مفتوحة وجرّب تاني.'),
     ).toBeTruthy(),
   );
-  expect(screen.queryByText('المسودة اتحفظت على الجهاز.')).toBeNull();
+  expect(screen.queryByText('حفظنا اللي كتبته على الجهاز عشان تكمّل بعدين.')).toBeNull();
 });
 it('restores step and WhatsApp toggle but asks for fresh publication consent', async () => {
   await saveDraft('draft-test-owner', 'new', {
@@ -111,7 +111,7 @@ it('restores step and WhatsApp toggle but asks for fresh publication consent', a
   await waitFor(() => expect(mockShow).toHaveBeenCalled());
   const buttons = mockShow.mock.calls.at(-1)![2]!;
   await act(() =>
-    buttons.find((button) => button.text === 'استعادة المسودة')!.onPress!(),
+    buttons.find((button) => button.text === 'كمّل من مكان ما وقفت')!.onPress!(),
   );
   expect(screen.getByLabelText('رقم التواصل *').props.value).toBe(
     '01012345678',
