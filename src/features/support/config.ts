@@ -1,6 +1,6 @@
 export const supportConfig = {
   email: 'ahmedalian400@gmail.com',
-  privacyUrl: 'https://al-ammar-trust-guide.lovable.app/',
+  privacyUrl: 'https://ammar-legal.vercel.app/privacy/',
 };
 export function supportEmailUrl(email: string): string | null {
   if (!/^[^\s@?&#]+@[^\s@?&#]+\.[^\s@?&#]+$/.test(email)) return null;

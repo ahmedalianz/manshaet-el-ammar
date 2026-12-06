@@ -49,6 +49,80 @@ function reviewDb(action='replace'){
  'servicePhotos/candidate':{ownerId:'owner',serviceId:'shop',submissionId:'submission',candidateId:'candidate',status:'uploaded',expectedPhotoVersion:'old',publicId:'private/source'},
  });
 }
+test('reservation retires a superseded photo review after rejected service resubmission', async () => {
+  const db = reviewDb();
+  db.docs['serviceRequests/submission'].status = 'rejected';
+  db.docs['requestSlots/shop'].requestId = 'resubmission';
+  db.docs['serviceRequests/resubmission'] = {
+    ownerId: 'owner', providerId: 'shop', status: 'approved',
+  };
+  db.docs['photoUploadSlots/shop'] = {
+    ownerId: 'owner', candidateId: 'candidate',
+    expiresAt: new Date(Date.now() + 86400000).toISOString(),
+  };
+  const created = await reserve(req({
+    serviceId: 'shop', submissionId: 'next-edit', expectedPhotoVersion: 'old',
+  }), env, db.asStore(), 'owner');
+
+  assert.equal(db.docs['serviceRequests/submission'].status, 'rejected');
+  assert.equal(db.docs['serviceRequests/submission'].photoReviewStatus, 'rejected');
+  assert.match(db.docs['serviceRequests/submission'].photoReviewReason, /طلب أحدث/);
+  assert.equal(db.docs['servicePhotos/candidate'].status, 'rejected');
+  assert.equal(db.docs['photoUploadSlots/shop'].candidateId, created.candidateId);
+  assert.equal(db.docs[`servicePhotos/${created.candidateId}`].status, 'reserved');
+  assert.deepEqual(db.docs['providers/shop'].placePhoto, oldPhoto);
+  const cleanup = db.docs['photoCleanupJobs/private_source_authenticated'];
+  assert.equal(cleanup.status, 'pending');
+  assert.ok(Date.parse(cleanup.notBefore) >= Date.now() + 6 * 86400000);
+
+  // The newly reserved candidate still locks the slot against duplicate uploads.
+  await assert.rejects(reserve(req({
+    serviceId: 'shop', submissionId: 'duplicate', expectedPhotoVersion: 'old',
+  }), env, db.asStore(), 'owner'), conflict);
+  assert.equal(db.docs['photoUploadQuotas/owner'].attempts, 1);
+
+  cleanup.notBefore = '2000-01-01';
+  const destroyed: string[] = [];
+  const stub = mock.method(Cloudinary.prototype, 'destroy', async (asset: any) => {
+    destroyed.push(asset.publicId); return {};
+  });
+  try {
+    await cleanupAssets(db.asStore(), new Cloudinary(env));
+    assert.deepEqual(destroyed, ['private/source']);
+    assert.deepEqual(db.docs['providers/shop'].placePhoto, oldPhoto);
+  } finally { stub.mock.restore(); }
+});
+
+test('reservation preserves a current photo review regardless of the text decision', async () => {
+  for (const status of ['pending', 'approved', 'rejected']) {
+    const db = reviewDb();
+    db.docs['serviceRequests/submission'].status = status;
+    db.docs['photoUploadSlots/shop'] = { ownerId: 'owner', candidateId: 'candidate' };
+    const before = structuredClone(db.docs);
+    await assert.rejects(reserve(req({
+      serviceId: 'shop', submissionId: 'next-edit', expectedPhotoVersion: 'old',
+    }), env, db.asStore(), 'owner'), conflict);
+    assert.deepEqual(db.docs, before);
+  }
+});
+
+test('a superseded photo is not changed by a foreign owner or an over-quota reservation', async () => {
+  for (const uid of ['foreign', 'owner']) {
+    const db = reviewDb();
+    db.docs['requestSlots/shop'].requestId = 'resubmission';
+    db.docs['photoUploadSlots/shop'] = { ownerId: 'owner', candidateId: 'candidate' };
+    db.docs['photoUploadQuotas/owner'] = {
+      day: new Date().toISOString().slice(0, 10), attempts: 10,
+    };
+    const before = structuredClone(db.docs);
+    await assert.rejects(reserve(req({
+      serviceId: 'shop', submissionId: 'next-edit', expectedPhotoVersion: 'old',
+    }), env, db.asStore(), uid), (error: unknown) =>
+      error instanceof HttpError && error.status === (uid === 'foreign' ? 403 : 429));
+    assert.deepEqual(db.docs, before);
+  }
+});
+
 test('rejected replacement preserves public photo and has separate photo decision',async()=>{
  const db=reviewDb();await reviewPhoto(req({decision:'rejected',reason:'Wrong location'}),env,db.asStore(),'submission','admin');
  assert.deepEqual(db.docs['providers/shop'].placePhoto,oldPhoto);

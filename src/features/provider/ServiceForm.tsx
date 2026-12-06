@@ -988,7 +988,8 @@ export function ServiceForm({
       } else if (step === 2) {
         setHoursPending(false);
         setStep(1);
-      } else router.back();
+      } else if (router.canGoBack()) router.back();
+      else router.replace(adminDirect ? '/admin' : '/(tabs)/my-services');
     }
   };
   useFocusEffect(

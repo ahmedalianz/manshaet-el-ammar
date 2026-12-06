@@ -101,11 +101,19 @@ async function reserve(
           tx,
         )
       : null;
+    const requestSlot = await store.get(`requestSlots/${serviceId}`, tx);
     const control = await store.get('photoSettings/control', tx);
-    if (
+    const pendingReview = Boolean(
       attachedRequest?.photoReviewStatus === 'pending' &&
-      attachedRequest.photoChange?.candidateId === slot?.candidateId
-    )
+      attachedRequest.photoChange?.candidateId === slot?.candidateId,
+    );
+    // Text approval/rejection alone does not cancel a separate photo review.
+    const supersededReview = Boolean(
+      pendingReview &&
+      requestSlot?.requestId &&
+      requestSlot.requestId !== activeCandidate?.submissionId,
+    );
+    if (pendingReview && !supersededReview)
       throw new HttpError(409, 'An existing photo is awaiting review');
     if (control?.uploadsEnabled === false)
       throw new HttpError(503, 'Photo uploads paused');
@@ -120,7 +128,7 @@ async function reserve(
     }
     if (((provider ?? archive)?.placePhoto?.version ?? null) !== version)
       throw new HttpError(409, 'Photo changed on another device');
-    if (slot?.candidateId && slot.expiresAt > now())
+    if (slot?.candidateId && slot.expiresAt > now() && !supersededReview)
       throw new HttpError(
         409,
         'A photo candidate already exists; remove it before replacing',
@@ -129,6 +137,31 @@ async function reserve(
       attempts = quota?.day === day ? quota.attempts : 0;
     if (!isAdmin && attempts >= 10)
       throw new HttpError(429, 'Daily upload limit reached');
+    if (supersededReview && activeCandidate) {
+      writes.push(
+        store.write(
+          `serviceRequests/${id(activeCandidate.submissionId)}`,
+          {
+            photoReviewStatus: 'rejected',
+            photoReviewReason: 'تم إرسال طلب أحدث. أضف الصورة للطلب الجديد.',
+            photoReviewedAt: now(),
+          },
+          true,
+        ),
+        store.write(
+          candidatePath(id(slot?.candidateId)),
+          { status: 'rejected', updatedAt: now() },
+          true,
+        ),
+      );
+      queue(
+        store,
+        writes,
+        [sourceAsset(activeCandidate)],
+        'superseded-review',
+        future(24 * 7),
+      );
+    }
     const expiresAt = future(24);
     const serviceOwnerId = (provider ?? archive)?.ownerId ?? uid;
     const privatePublicId = `service-photos/private/${serviceOwnerId}/${serviceId}/${candidateId}`;

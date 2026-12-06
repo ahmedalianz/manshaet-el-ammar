@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, render, screen } from './helpers/render';
 import { FeedbackProvider } from '../src/components/ui/Feedback';
 import { BackHandler } from 'react-native';
@@ -12,7 +12,11 @@ const mockPreventRemove = jest.fn<
   ) => () => void
 >(() => () => {});
 jest.mock('expo-router', () => ({
-  router: { back: jest.fn(), replace: jest.fn() },
+  router: {
+    back: jest.fn(),
+    replace: jest.fn(),
+    canGoBack: jest.fn(() => true),
+  },
   useFocusEffect: (callback: () => void | (() => void)) => {
     jest
       .requireActual<typeof import('react')>('react')
@@ -39,6 +43,52 @@ jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView:
     jest.requireActual<typeof import('react-native')>('react-native').View,
 }));
+
+beforeEach(() => {
+  jest.mocked(router.canGoBack).mockReturnValue(true);
+  jest.mocked(router.back).mockClear();
+  jest.mocked(router.replace).mockClear();
+});
+
+describe('service form exit', () => {
+  it.each(['إلغاء', 'رجوع'])(
+    'handles %s without navigation history',
+    async (action) => {
+      jest.mocked(router.canGoBack).mockReturnValue(false);
+      await render(
+        <FeedbackProvider>
+          <ServiceForm />
+        </FeedbackProvider>,
+      );
+      await fireEvent.press(screen.getByRole('button', { name: action }));
+      expect(router.back).not.toHaveBeenCalled();
+      expect(router.replace).toHaveBeenCalledWith('/(tabs)/my-services');
+    },
+  );
+
+  it('returns an admin to the dashboard when there is no history', async () => {
+    jest.mocked(router.canGoBack).mockReturnValue(false);
+    await render(
+      <FeedbackProvider>
+        <ServiceForm adminDirect />
+      </FeedbackProvider>,
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'إلغاء' }));
+    expect(router.back).not.toHaveBeenCalled();
+    expect(router.replace).toHaveBeenCalledWith('/admin');
+  });
+
+  it('returns to the previous screen when navigation history exists', async () => {
+    await render(
+      <FeedbackProvider>
+        <ServiceForm />
+      </FeedbackProvider>,
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'إلغاء' }));
+    expect(router.back).toHaveBeenCalledTimes(1);
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+});
 
 describe('unsaved provider form confirmation', () => {
   it('keeps edited data on cancellation and invokes navigation repeat only once after confirmation', async () => {

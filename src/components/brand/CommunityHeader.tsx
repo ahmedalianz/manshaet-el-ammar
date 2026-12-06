@@ -242,7 +242,7 @@ const styles = StyleSheet.create({
   logo: { width: '100%', height: '100%' },
   copy: { flex: 1, minWidth: 0, gap: 1 },
   name: {
-    alignSelf: 'flex-start',
+    alignSelf: 'stretch',
     transformOrigin: I18nManager.isRTL ? 'right center' : 'left center',
     fontFamily: fontFamily.bold,
     fontSize: 22,
