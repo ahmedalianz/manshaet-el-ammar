@@ -17,7 +17,7 @@
       "predictiveBackGestureEnabled": false,
       "package": "com.ahmedalianz.manshaetelammar",
       "googleServicesFile": "./google-services.json",
-      "versionCode": 7,
+      "versionCode": 8,
       "allowBackup": false,
       "blockedPermissions": [
         "android.permission.READ_EXTERNAL_STORAGE",
@@ -83,6 +83,15 @@
         "expo-contacts",
         {
           "contactsPermission": "اختار جهة اتصال لملء اسم ورقم مقدم الخدمة."
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true
+          }
         }
       ]
     ],

@@ -1,3 +1,4 @@
+import { readAllQueryPages } from '../../lib/firestorePages';
 import {
   collection,
   deleteField,
@@ -160,13 +161,10 @@ export async function fetchAdminServiceClaims(
   db: Firestore,
   status?: ClaimStatus,
 ): Promise<ServiceClaim[]> {
-  const snapshot = await readWithDeadline(
-    getDocsFromServer(
-      query(
-        collection(db, 'serviceClaims'),
-        ...(status ? [where('status', '==', status)] : []),
-        limit(100),
-      ),
+  const snapshot = await readAllQueryPages(
+    query(
+      collection(db, 'serviceClaims'),
+      ...(status ? [where('status', '==', status)] : []),
     ),
   );
   return snapshot.docs
@@ -250,12 +248,11 @@ export async function reviewServiceClaim(
     const providerRef = doc(db, 'providers', providerId);
     const slotRef = doc(db, 'requestSlots', providerId);
 
-    const [provider, slot, ...competingSnaps] =
-      await Promise.all([
-        transaction.get(providerRef),
-        transaction.get(slotRef),
-        ...competingRefs.map((ref) => transaction.get(ref)),
-      ]);
+    const [provider, slot, ...competingSnaps] = await Promise.all([
+      transaction.get(providerRef),
+      transaction.get(slotRef),
+      ...competingRefs.map((ref) => transaction.get(ref)),
+    ]);
 
     if (!provider.exists()) {
       throw new Error('الخدمة دي مش منشورة حاليًا.');

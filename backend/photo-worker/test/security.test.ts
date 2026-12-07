@@ -171,9 +171,10 @@ test('wrangler config does not contain plaintext service-account or API secrets'
     new URL('../wrangler.jsonc', import.meta.url),
     'utf8',
   );
+  // The service-account email identifies the account; only its private key is secret.
   assert.doesNotMatch(
     wranglerConfig,
-    /FIREBASE_PRIVATE_KEY|FIREBASE_CLIENT_EMAIL|CLOUDINARY_API_SECRET|BEGIN PRIVATE KEY/,
+    /FIREBASE_PRIVATE_KEY|CLOUDINARY_API_SECRET|BEGIN PRIVATE KEY/,
   );
 });
 

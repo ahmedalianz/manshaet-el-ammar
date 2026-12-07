@@ -24,6 +24,8 @@ export function photoErrorMessage(status: number, rawError?: string): string {
     return 'الصورة دي مبقتش متاحة. اختار صورة تانية.';
   }
   if (status === 409) {
+    if (/Service limit reached/i.test(detail))
+      return 'وصلت للحد الأقصى لعدد الخدمات المسموح بيها لحسابك.';
     if (/awaiting review/i.test(detail))
       return 'في صورة قيد المراجعة حاليًا للخدمة دي. استنى نتيجة المراجعة.';
     if (/changed/i.test(detail))

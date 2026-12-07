@@ -105,7 +105,6 @@ async function reserve(
           tx,
         )
       : null;
-    const requestSlot = await store.get(`requestSlots/${serviceId}`, tx);
     const control = await store.get('photoSettings/control', tx);
     const pendingReview = Boolean(
       attachedRequest?.photoReviewStatus === 'pending' &&
@@ -371,6 +370,63 @@ async function reviewPhoto(
       data.photoChange.action === 'replace'
         ? await store.get(candidatePath(id(data.photoChange.candidateId)), tx)
         : null;
+    // Rejection only retires private review data; it never changes the service.
+    // Old requests must remain rejectable after a newer submission takes over.
+    if (input.decision === 'rejected') {
+      const uploadSlot = await store.get(
+        `photoUploadSlots/${id(data.providerId)}`,
+        tx,
+      );
+      if (lock?.expiresAt > now())
+        throw new HttpError(409, 'Photo review already running');
+      if (
+        candidate &&
+        (candidate.ownerId !== data.ownerId ||
+          candidate.submissionId !== requestId ||
+          candidate.serviceId !== data.providerId)
+      )
+        throw new HttpError(409, 'Candidate does not match this submission');
+      writes.push(
+        store.write(
+          `serviceRequests/${requestId}`,
+          {
+            photoReviewStatus: 'rejected',
+            photoReviewReason: reason,
+            photoReviewedBy: adminUid,
+            photoReviewedAt: now(),
+          },
+          true,
+        ),
+      );
+      if (candidate?.status === 'uploaded') {
+        writes.push(
+          store.write(
+            candidatePath(data.photoChange.candidateId),
+            {
+              status: 'rejected',
+              updatedAt: now(),
+              reviewedAt: now(),
+            },
+            true,
+          ),
+        );
+        queue(
+          store,
+          writes,
+          [sourceAsset(candidate)],
+          'rejected',
+          future(24 * 7),
+        );
+      }
+      if (candidate && uploadSlot?.candidateId === data.photoChange.candidateId)
+        writes.push(
+          store.write(`photoUploadSlots/${data.providerId}`, {
+            ...uploadSlot,
+            expiresAt: now(),
+          }),
+        );
+      return;
+    }
     if (slot?.requestId !== requestId || slot.ownerId !== data.ownerId)
       throw new HttpError(409, 'A newer request exists');
     if (lock?.expiresAt > now())
@@ -421,6 +477,8 @@ async function reviewPhoto(
     if (input.decision === 'approved' && candidate)
       queue(store, writes, assets, 'failed-publication', future(1));
   });
+  if (input.decision === 'rejected')
+    return { photoReviewStatus: 'rejected', approvedPlacePhoto: null };
   let published: Awaited<ReturnType<Cloudinary['derivatives']>> | null = null;
   try {
     if (input.decision === 'approved' && candidate)

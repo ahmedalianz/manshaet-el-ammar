@@ -4,6 +4,7 @@ import type { PhotoDraft } from '../photos/api';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { ServiceValues } from '../provider/types';
 export type ServiceDraft = {
+  submissionId?: string;
   photoDraft?: PhotoDraft;
   values: ServiceValues;
   step: 1 | 2;
@@ -96,6 +97,10 @@ export async function readDraft(
       }
     }
     const clean: ServiceDraft = {
+      ...(typeof draft.submissionId === 'string' &&
+      /^[A-Za-z0-9_-]{1,128}$/.test(draft.submissionId)
+        ? { submissionId: draft.submissionId }
+        : {}),
       values: value,
       ...(validPhotoDraft(draft.photoDraft)
         ? { photoDraft: draft.photoDraft }
@@ -130,6 +135,7 @@ export function saveDraft(
     weeklyHours,
   } = draft.values;
   const clean: ServiceDraft = {
+    ...(draft.submissionId ? { submissionId: draft.submissionId } : {}),
     ...(draft.photoDraft ? { photoDraft: draft.photoDraft } : {}),
     values: {
       name,

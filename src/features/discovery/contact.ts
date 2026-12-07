@@ -77,7 +77,7 @@ export async function openProviderContact(
       ok: false,
       message:
         action === 'call'
-          ? 'رقم الموبايل مش متاح دلوقتي'
+          ? 'رقم التواصل مش متاح دلوقتي'
           : 'رقم واتساب مش متاح دلوقتي',
     };
   const result = await launchContactUrl(contactUrl(number, action)!, linking);

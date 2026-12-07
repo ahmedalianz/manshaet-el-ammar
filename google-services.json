@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "289986720924-cej7kcvljbutum38o48dbjrn3gafdodq.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.ahmedalianz.manshaetelammar",
+            "certificate_hash": "16efb98787825f5551aceb8ebfaa052b1a7468bc"
+          }
+        },
+        {
           "client_id": "289986720924-frrs77rqu8rkh3eu8pruih47obadaab5.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
@@ -43,6 +51,14 @@
           "android_info": {
             "package_name": "com.ahmedalianz.manshaetelammar",
             "certificate_hash": "d64fe7d5d57efc028308a1087cb36928e1227b1d"
+          }
+        },
+        {
+          "client_id": "289986720924-r5hdu3vvjnicj1a6orf749ii77s9peat.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.ahmedalianz.manshaetelammar",
+            "certificate_hash": "533142a87373974ad67c951b7f569a49d1e622f9"
           }
         },
         {

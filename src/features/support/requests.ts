@@ -1,11 +1,10 @@
+import { readAllQueryPages } from '../../lib/firestorePages';
 import { readWithDeadline } from '../../lib/network';
 import { timestampISO } from '../provider/firebaseMapping';
 import {
   collection,
   doc,
   getDocFromServer,
-  getDocsFromServer,
-  limit,
   orderBy,
   query,
   runTransaction,
@@ -78,14 +77,11 @@ export async function submitSupportRequest(
   return id;
 }
 export async function fetchSupportRequests(db: Firestore, ownerId?: string) {
-  const result = await readWithDeadline(
-    getDocsFromServer(
-      query(
-        collection(db, 'supportRequests'),
-        ...(ownerId ? [where('ownerId', '==', ownerId)] : []),
-        orderBy('createdAt', 'desc'),
-        limit(50),
-      ),
+  const result = await readAllQueryPages(
+    query(
+      collection(db, 'supportRequests'),
+      ...(ownerId ? [where('ownerId', '==', ownerId)] : []),
+      orderBy('createdAt', 'desc'),
     ),
   );
   return result.docs

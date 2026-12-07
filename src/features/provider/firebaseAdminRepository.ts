@@ -1,3 +1,4 @@
+import { readAllQueryPages } from '../../lib/firestorePages';
 import { getPhotoApiUrl, photoRequest } from '../photos/api';
 import { validateAvailability } from '../availability/validation';
 import { readWithDeadline } from '../../lib/network';
@@ -27,51 +28,30 @@ import type { PublishedService, ServiceReport, ServiceValues } from './types';
 
 export async function fetchModeration(db: Firestore) {
   const [requests, providers, reports, archived] = await Promise.all([
-    readWithDeadline(
-      getDocsFromServer(
-        query(
-          collection(db, 'serviceRequests'),
-          where('status', '==', 'pending'),
-          limit(100),
-        ),
+    readAllQueryPages(
+      query(
+        collection(db, 'serviceRequests'),
+        where('status', '==', 'pending'),
       ),
     ),
-    readWithDeadline(
-      getDocsFromServer(
-        query(
-          collection(db, 'providers'),
-          orderBy('publishedAt', 'desc'),
-          limit(100),
-        ),
-      ),
+    readAllQueryPages(
+      query(collection(db, 'providers'), orderBy('publishedAt', 'desc')),
     ),
-    readWithDeadline(
-      getDocsFromServer(
-        query(
-          collection(db, 'reports'),
-          orderBy('createdAt', 'desc'),
-          limit(100),
-        ),
-      ),
+    readAllQueryPages(
+      query(collection(db, 'reports'), orderBy('createdAt', 'desc')),
     ),
-    readWithDeadline(
-      getDocsFromServer(
-        query(
-          collection(db, 'archivedProviders'),
-          where('archiveStatus', '==', 'unpublished'),
-          orderBy('unpublishedAt', 'desc'),
-          limit(100),
-        ),
+    readAllQueryPages(
+      query(
+        collection(db, 'archivedProviders'),
+        where('archiveStatus', '==', 'unpublished'),
+        orderBy('unpublishedAt', 'desc'),
       ),
     ),
   ]);
-  const photoRequests = await readWithDeadline(
-    getDocsFromServer(
-      query(
-        collection(db, 'serviceRequests'),
-        where('photoReviewStatus', '==', 'pending'),
-        limit(100),
-      ),
+  const photoRequests = await readAllQueryPages(
+    query(
+      collection(db, 'serviceRequests'),
+      where('photoReviewStatus', '==', 'pending'),
     ),
   );
   const combinedRequests = [

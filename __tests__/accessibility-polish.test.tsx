@@ -5,10 +5,14 @@ import { colors } from '../src/theme/colors';
 import { MyServiceCard } from '../src/features/provider/MyServiceCard';
 import { initialMockState, getMyServices } from './fixtures/moderation';
 import { SectionTitle } from '../src/features/discovery/components/DiscoveryUi';
+import { FeedbackProvider } from '../src/components/ui/Feedback';
 import { FormField } from '../src/features/provider/FormField';
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn() },
+}));
+jest.mock('../src/features/provider/ProviderContext', () => ({
+  useProviderState: () => ({ refresh: jest.fn() }),
 }));
 const luminance = (hex: string) => {
   const values = [1, 3, 5]
@@ -70,9 +74,11 @@ describe('wrapping and accessible state labels', () => {
     ['owned-unpublished', 'غير منشورة'],
   ])('exposes an explicit text status for %s', async (id, label) => {
     await render(
-      <MyServiceCard
-        listing={listings.find((listing) => listing.id === id)!}
-      />,
+      <FeedbackProvider>
+        <MyServiceCard
+          listing={listings.find((listing) => listing.id === id)!}
+        />
+      </FeedbackProvider>,
     );
     const text = screen.getByText(label);
     expect(text.props.allowFontScaling).not.toBe(false);

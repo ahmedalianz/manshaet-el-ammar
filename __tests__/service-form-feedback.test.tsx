@@ -391,3 +391,43 @@ it.each(['rejected', 'unpublished'] as const)(
     expect(mockSubmit).not.toHaveBeenCalled();
   },
 );
+
+describe('landline publication consent', () => {
+  it('allows a landline owner to consent and submit while keeping same-number WhatsApp disabled', async () => {
+    mockSubmit.mockClear();
+    mockSubmit.mockRejectedValueOnce(new Error('QA submission reached server'));
+    await render(
+      <FeedbackProvider>
+        <ServiceForm
+          listing={{
+            id: 'landline',
+            ownerId: 'owner',
+            status: 'rejected',
+            name: 'QA landline',
+            categoryId: 'plumbing',
+            serviceTitle: 'صيانة منزلية',
+            description: '',
+            phone: '0132427470',
+            serviceMode: 'mobile',
+            address: '',
+          }}
+        />
+      </FeedbackProvider>,
+    );
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'التالي: بيانات التواصل والمكان' }),
+    );
+    expect(screen.getByRole('checkbox')).toBeDisabled();
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'مراجعة البيانات' }),
+    );
+    const consent = screen.getAllByRole('checkbox').at(-1)!;
+    expect(consent).not.toBeDisabled();
+    await fireEvent.press(consent);
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'إرسال الطلب للمراجعة' }),
+    );
+    expect(mockSubmit).toHaveBeenCalledTimes(1);
+    expect(mockSubmit.mock.calls[0][0].phone).toBe('0132427470');
+  });
+});

@@ -148,7 +148,7 @@ export function useProviderContactActions(
       } else {
         feedback.show(
           'مش قادرين نفتح التواصل',
-          result.message ?? 'رقم الموبايل مش متاح دلوقتي',
+          result.message ?? 'رقم التواصل مش متاح دلوقتي',
           result.copyNumber
             ? [
                 { text: 'إلغاء', style: 'cancel' },

@@ -787,3 +787,53 @@ test('withdrawal rejects strangers, approved requests, published and archived se
     assert.ok(db.docs['serviceRequests/r1']);
   }
 });
+
+test('admin can reject a superseded photo without changing the newer service or request', async () => {
+  const db = reviewDb();
+  db.docs['serviceRequests/submission'].status = 'rejected';
+  db.docs['requestSlots/shop'].requestId = 'newer';
+  db.docs['serviceRequests/newer'] = { ownerId: 'owner', status: 'approved' };
+  db.docs['providers/shop'].placePhoto = { ...oldPhoto, version: 'newer' };
+  const before = structuredClone(db.docs);
+  await reviewPhoto(req({ decision: 'rejected', reason: 'Superseded QA request' }), env, db.asStore(), 'submission', 'admin');
+  assert.equal(db.docs['serviceRequests/submission'].photoReviewStatus, 'rejected');
+  assert.equal(db.docs['serviceRequests/submission'].photoReviewedBy, 'admin');
+  assert.equal(db.docs['servicePhotos/candidate'].status, 'rejected');
+  for (const path of ['providers/shop', 'requestSlots/shop', 'serviceRequests/newer'])
+    assert.deepEqual(db.docs[path], before[path]);
+});
+
+test('superseded photo approval remains blocked and missing candidates do not trap rejection', async () => {
+  const db = reviewDb();
+  db.docs['requestSlots/shop'].requestId = 'newer';
+  await assert.rejects(reviewPhoto(req({ decision: 'approved' }), env, db.asStore(), 'submission', 'admin'), conflict);
+  delete db.docs['servicePhotos/candidate'];
+  await reviewPhoto(req({ decision: 'rejected', reason: 'Photo no longer available' }), env, db.asStore(), 'submission', 'admin');
+  assert.equal(db.docs['serviceRequests/submission'].photoReviewStatus, 'rejected');
+  assert.deepEqual(db.docs['providers/shop'].placePhoto, oldPhoto);
+});
+
+test('rejecting obsolete photos preserves newer upload slots and requires no Cloudinary operation', async () => {
+  const db = reviewDb();
+  db.docs['requestSlots/shop'].requestId = 'newer';
+  db.docs['photoUploadSlots/shop'] = { candidateId: 'new-candidate', expiresAt: '2999-01-01' };
+  const before = structuredClone(db.docs['photoUploadSlots/shop']);
+  const stub = mock.method(Cloudinary.prototype, 'derivatives', async () => { throw new Error('Must not publish'); });
+  try {
+    await reviewPhoto(req({ decision: 'rejected', reason: 'Obsolete photo' }), { ...env, UPLOADS_ENABLED: 'false' }, db.asStore(), 'submission', 'admin');
+    assert.deepEqual(db.docs['photoUploadSlots/shop'], before);
+    assert.equal(stub.mock.callCount(), 0);
+    assert.ok(Date.parse(db.docs['photoCleanupJobs/private_source_authenticated'].notBefore) >= Date.now() + 6 * 86400000);
+  } finally { stub.mock.restore(); }
+});
+
+test('photo rejection preserves active review locks and foreign candidate records', async () => {
+  for (const locked of [true, false]) {
+    const db = reviewDb();
+    if (locked) db.docs['photoReviewLocks/submission'] = { token: 'running', expiresAt: '2999-01-01' };
+    else db.docs['servicePhotos/candidate'].submissionId = 'other-request';
+    const before = structuredClone(db.docs);
+    await assert.rejects(reviewPhoto(req({ decision: 'rejected', reason: 'QA rejection' }), env, db.asStore(), 'submission', 'admin'), conflict);
+    assert.deepEqual(db.docs, before);
+  }
+});

@@ -293,6 +293,7 @@ export function ServiceForm({
       draftKey,
       {
         ...draftSnapshot.current,
+        submissionId: submissionId.current,
         baseRevision: listingRef.current?.updatedAt ?? baseRevision.current,
         savedAt: new Date().toISOString(),
       },
@@ -364,7 +365,7 @@ export function ServiceForm({
         }
       }
       setPhotoDraft(restoredPhoto);
-      submissionId.current = restoredPhoto.submissionId;
+      submissionId.current = draft.submissionId ?? restoredPhoto.submissionId;
       setStep(draft.step);
       setSameNumber(draft.sameNumber);
       setConsent(false);
@@ -643,6 +644,29 @@ export function ServiceForm({
         ? normalizeMobile(normalized.whatsapp)
         : undefined;
       submissionId.current ??= allocateSubmissionId?.();
+      if (userId && submissionId.current) {
+        try {
+          await saveDraft(
+            userId,
+            draftKey,
+            {
+              values,
+              step,
+              sameNumber,
+              photoDraft: activePhoto,
+              submissionId: submissionId.current,
+              baseRevision: listingRef.current?.updatedAt ?? baseRevision.current,
+              savedAt: new Date().toISOString(),
+            },
+            epoch.current,
+          );
+          hadSavedDraft.current = true;
+        } catch {
+          throw new Error(
+            'مش قادرين نحفظ محاولة الإرسال على الجهاز. جرّب تاني قبل الإرسال.',
+          );
+        }
+      }
       const stageReplacementPhoto = async (
         reusableCandidateId?: string,
       ): Promise<string> => {
@@ -1813,7 +1837,7 @@ export function ServiceForm({
                         consent: undefined,
                       }));
                     }}
-                    disabled={busy || !canUseSameNumber}
+                    disabled={busy}
                     style={styles.check}
                   >
                     <MaterialCommunityIcons

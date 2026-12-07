@@ -15,7 +15,12 @@ const mockStorageWrite = jest
   .getMockImplementation()!;
 const mockShow = jest.fn<FeedbackApi['show']>();
 const mockDismiss = jest.fn<NonNullable<FeedbackApi['dismiss']>>();
-const mockSubmit = jest.fn(async () => 'submitted-service-1');
+const mockSubmit = jest.fn<
+  ReturnType<
+    typeof import('../src/features/provider/ProviderContext').useProviderState
+  >['submit']
+>(async () => 'submitted-service-1');
+const mockAllocateSubmissionId = jest.fn(() => 'qa-durable-attempt');
 jest.mock('../src/components/ui/Feedback', () => ({
   useFeedback: () => ({
     show: (...args: Parameters<FeedbackApi['show']>) => mockShow(...args),
@@ -31,6 +36,7 @@ jest.mock('../src/features/provider/ProviderContext', () => ({
   useProviderState: () => ({
     userId: 'draft-test-owner',
     submit: mockSubmit,
+    allocateSubmissionId: mockAllocateSubmissionId,
     categories: jest.requireActual<
       typeof import('../src/features/discovery/data/categories')
     >('../src/features/discovery/data/categories').categories,
@@ -41,7 +47,9 @@ beforeEach(async () => {
   await clearUserDrafts('draft-test-owner');
   mockShow.mockClear();
   mockDismiss.mockClear();
-  mockSubmit.mockClear();
+  mockSubmit.mockReset();
+  mockSubmit.mockResolvedValue('submitted-service-1');
+  mockAllocateSubmissionId.mockClear();
 });
 afterEach(async () => {
   jest.useRealTimers();
@@ -63,7 +71,9 @@ it('autosaves after 750ms and never persists publication consent', async () => {
   const draft = await readDraft('draft-test-owner', 'new');
   expect(draft?.values.name).toBe('اسم المسودة');
   expect(draft).not.toHaveProperty('consent');
-  expect(screen.getByText('حفظنا اللي كتبته على الجهاز عشان تكمّل بعدين.')).toBeTruthy();
+  expect(
+    screen.getByText('حفظنا اللي كتبته على الجهاز عشان تكمّل بعدين.'),
+  ).toBeTruthy();
 });
 it('shows storage failure instead of claiming that a draft was saved', async () => {
   await render(<ServiceForm />);
@@ -85,10 +95,14 @@ it('shows storage failure instead of claiming that a draft was saved', async () 
   });
   await waitFor(() =>
     expect(
-      screen.getByText('مش قادرين نحفظ اللي كتبته. سيب الصفحة مفتوحة وجرّب تاني.'),
+      screen.getByText(
+        'مش قادرين نحفظ اللي كتبته. سيب الصفحة مفتوحة وجرّب تاني.',
+      ),
     ).toBeTruthy(),
   );
-  expect(screen.queryByText('حفظنا اللي كتبته على الجهاز عشان تكمّل بعدين.')).toBeNull();
+  expect(
+    screen.queryByText('حفظنا اللي كتبته على الجهاز عشان تكمّل بعدين.'),
+  ).toBeNull();
 });
 it('restores step and WhatsApp toggle but asks for fresh publication consent', async () => {
   await saveDraft('draft-test-owner', 'new', {
@@ -111,7 +125,8 @@ it('restores step and WhatsApp toggle but asks for fresh publication consent', a
   await waitFor(() => expect(mockShow).toHaveBeenCalled());
   const buttons = mockShow.mock.calls.at(-1)![2]!;
   await act(() =>
-    buttons.find((button) => button.text === 'كمّل من مكان ما وقفت')!.onPress!(),
+    buttons.find((button) => button.text === 'كمّل من مكان ما وقفت')!
+      .onPress!(),
   );
   expect(screen.getByLabelText('رقم التواصل *').props.value).toBe(
     '01012345678',
@@ -298,4 +313,94 @@ it('auto-restores non-stale drafts without modal when autoRestoreDraft is enable
     expect(screen.getByDisplayValue('اسم مستعاد')).toBeTruthy(),
   );
   expect(mockShow).not.toHaveBeenCalled();
+});
+
+const recoveryValues = {
+  name: 'QA recovery',
+  categoryId: 'plumbing',
+  serviceTitle: 'QA test',
+  description: '',
+  phone: '0132000000',
+  serviceMode: 'mobile' as const,
+  address: '',
+};
+async function openRecoveryDraft() {
+  const view = await render(<ServiceForm autoRestoreDraft />);
+  await waitFor(() =>
+    expect(screen.getByLabelText('رقم التواصل *').props.value).toBe(
+      '0132000000',
+    ),
+  );
+  await fireEvent.press(screen.getByText('مراجعة البيانات'));
+  await fireEvent.press(screen.getAllByRole('checkbox').at(-1)!);
+  return view;
+}
+async function saveRecoveryDraft() {
+  await saveDraft('draft-test-owner', 'new', {
+    values: recoveryValues,
+    step: 2,
+    sameNumber: false,
+    photoDraft: { action: 'keep' },
+    savedAt: new Date().toISOString(),
+  });
+}
+it('persists the attempt before submission and reuses it after uncertain server success and process loss', async () => {
+  await saveRecoveryDraft();
+  const serverRequests = new Set<string>();
+  mockSubmit.mockImplementationOnce(
+    async (_values, _id, _replace, _consent, id) => {
+      expect((await readDraft('draft-test-owner', 'new'))?.submissionId).toBe(
+        id,
+      );
+      serverRequests.add(id!);
+      return new Promise<string>(() => {});
+    },
+  );
+  mockSubmit.mockImplementation(
+    async (_values, _id, _replace, _consent, id) => {
+      serverRequests.add(id!);
+      return 'submitted-service-1';
+    },
+  );
+  const first = await openRecoveryDraft();
+  await fireEvent.press(
+    screen.getByRole('button', { name: 'إرسال الطلب للمراجعة' }),
+  );
+  await waitFor(() => expect(serverRequests.size).toBe(1));
+  await fireEvent.press(
+    screen.getByRole('button', { name: 'جارٍ إرسال الطلب...' }),
+  );
+  expect(mockSubmit).toHaveBeenCalledTimes(1);
+  expect((await readDraft('draft-test-owner', 'new'))?.submissionId).toBe(
+    'qa-durable-attempt',
+  );
+  await first.unmount();
+  await openRecoveryDraft();
+  await fireEvent.press(
+    screen.getByRole('button', { name: 'إرسال الطلب للمراجعة' }),
+  );
+  await waitFor(() => expect(mockSubmit).toHaveBeenCalledTimes(2));
+  expect(mockAllocateSubmissionId).toHaveBeenCalledTimes(1);
+  expect(serverRequests.size).toBe(1);
+  expect(mockSubmit.mock.calls[1][4]).toBe('qa-durable-attempt');
+  await waitFor(async () =>
+    expect(await readDraft('draft-test-owner', 'new')).toBeNull(),
+  );
+});
+it('does not send when saving the durable attempt fails', async () => {
+  await saveRecoveryDraft();
+  await openRecoveryDraft();
+  jest.spyOn(AsyncStorage, 'setItem').mockRejectedValue(new Error('disk full'));
+  await fireEvent.press(
+    screen.getByRole('button', { name: 'إرسال الطلب للمراجعة' }),
+  );
+  await waitFor(() =>
+    expect(
+      screen.getByText(
+        'مش قادرين نحفظ محاولة الإرسال على الجهاز. جرّب تاني قبل الإرسال.',
+      ),
+    ).toBeTruthy(),
+  );
+  expect(mockSubmit).not.toHaveBeenCalled();
+  expect(screen.getByText('QA recovery')).toBeTruthy();
 });

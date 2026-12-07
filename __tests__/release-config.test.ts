@@ -38,9 +38,35 @@ describe('Android store configuration guardrails', () => {
     expect(app.android.blockedPermissions).toEqual(
       expect.arrayContaining([
         'android.permission.CALL_PHONE',
-        'android.permission.READ_CONTACTS',
+        'android.permission.WRITE_CONTACTS',
         'android.permission.WRITE_EXTERNAL_STORAGE',
       ]),
+    );
+  });
+  it('enables both code and resource optimization in regenerated release builds', () => {
+    expect(app.plugins).toEqual(
+      expect.arrayContaining([
+        [
+          'expo-build-properties',
+          {
+            android: {
+              enableMinifyInReleaseBuilds: true,
+              enableShrinkResourcesInReleaseBuilds: true,
+            },
+          },
+        ],
+      ]),
+    );
+  });
+  it('allows reading contacts for import without allowing contact changes', () => {
+    expect(app.plugins).toEqual(
+      expect.arrayContaining([expect.arrayContaining(['expo-contacts'])]),
+    );
+    expect(app.android.blockedPermissions).not.toContain(
+      'android.permission.READ_CONTACTS',
+    );
+    expect(app.android.blockedPermissions).toContain(
+      'android.permission.WRITE_CONTACTS',
     );
   });
 });
