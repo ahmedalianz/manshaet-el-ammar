@@ -13,6 +13,12 @@ export function RemoteDataNotice({
     ? (state.publicProviders?.find((item) => item.cachedAt)?.cachedAt ??
       state.categories?.find((item) => item.cachedAt)?.cachedAt)
     : undefined;
+  if (
+    privateData
+      ? state.initializing || state.privateLoading
+      : state.publicLoading
+  )
+    return <LoadingState />;
   if (cachedAt)
     return (
       <View style={s.card}>
@@ -34,12 +40,6 @@ export function RemoteDataNotice({
         لسه بنجهّز الدليل. الحسابات والخدمات هتشتغل بعد ما نكمّل الإعدادات.
       </Text>
     );
-  if (
-    privateData
-      ? state.initializing || state.privateLoading
-      : state.publicLoading
-  )
-    return <LoadingState />;
   const error = privateData ? state.privateError : state.publicError;
   if (error)
     return (

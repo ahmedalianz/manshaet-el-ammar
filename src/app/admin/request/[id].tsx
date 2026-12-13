@@ -1,3 +1,4 @@
+import { RequestEditsAction } from '../../../features/admin/RequestEditsAction';
 import { AdminPhotoReview } from '../../../features/admin/AdminPhotoReview';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { ServiceOwner } from '../../../features/admin/ServiceOwner';
@@ -136,6 +137,10 @@ function RequestDetails() {
                 )
               }
             />
+            <RequestEditsAction
+              target={{ requestId: request.id }}
+              onSent={() => returnToRoute('/admin')}
+            />
             <ProviderAction
               secondary
               disabled={adminBusy}
@@ -184,7 +189,9 @@ function RequestDetails() {
             ? 'بيانات الخدمة اتراجعت — مراجعة الصورة لسه معلقة'
             : request.status === 'approved'
               ? 'تمت الموافقة'
-              : 'تم رفض الطلب'}
+              : request.correctionRequested
+                ? 'محتاجة تعديل'
+                : 'تم رفض الطلب'}
       </Text>
       {request.rejectionReason ? (
         <Text style={providerStyles.notice}>{request.rejectionReason}</Text>

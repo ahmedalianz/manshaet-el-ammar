@@ -21,6 +21,9 @@ export function authErrorMessage(error: unknown): string {
     case 'deadline-exceeded':
     case 'unavailable':
       return 'مفيش اتصال بالإنترنت أو الاتصال بطيء. اتأكد من الشبكة وحاول تاني.';
+    case 'resource-exhausted':
+    case 'firestore/resource-exhausted':
+      return 'حد الاستخدام اليومي اتجاوز، والعملية متوقفة مؤقتًا. تقدر تجرّب بكرة.';
     case 'auth/too-many-requests':
       return 'محاولات كتير في وقت قصير. استنى شوية وحاول تاني.';
     case 'auth/user-disabled':

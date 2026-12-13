@@ -126,13 +126,13 @@ export function ProviderCard({
               onPress={onPress}
               style={styles.detailsButton}
             >
+              <Text style={styles.categoryLabel}>التفاصيل</Text>
               <MaterialCommunityIcons
                 name="chevron-left"
                 size={20}
                 color={colors.primaryDark}
                 accessibilityElementsHidden
               />
-              <Text style={styles.categoryLabel}>التفاصيل</Text>
             </Pressable>
             <View style={styles.compactContacts}>
               <Pressable

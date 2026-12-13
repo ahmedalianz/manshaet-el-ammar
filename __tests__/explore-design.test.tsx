@@ -222,7 +222,7 @@ it('keeps pagination usable without the verbose footer', async () => {
   mockState.publicHasMore = true;
   await render(<Explore />);
   await fireEvent.press(
-    screen.getByRole('button', { name: 'تحميل خدمات أكتر' }),
+    screen.getByRole('button', { name: 'في خدمات تانيه دوس لو عاوز تشوفها' }),
   );
   expect(mockState.loadMorePublicProviders).toHaveBeenCalledTimes(1);
   expect(screen.queryByText(/إجمالي الدليل/)).toBeNull();

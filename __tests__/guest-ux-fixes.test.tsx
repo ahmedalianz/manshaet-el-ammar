@@ -150,7 +150,7 @@ describe('guest UX regressions', () => {
 });
 
 it.each([360, 390, 411])(
-  'shows four quick categories in one row at %sdp',
+  'shows every category in a horizontal swipeable row at %sdp',
   async (width) => {
     const dimensions = {
       width,
@@ -163,12 +163,19 @@ it.each([360, 390, 411])(
     const tiles = screen
       .getAllByRole('button')
       .filter((button) => button.props.testID?.startsWith('home-category-'));
+    const ids = [
+      ...homeCategoryIds,
+      ...categories.filter(category => !homeCategoryIds.includes(category.id)).map(category => category.id),
+    ];
     expect(tiles.map((tile) => tile.props.testID)).toEqual(
-      homeCategoryIds.slice(0, 4).map((id) => `home-category-${id}`),
+      ids.map(id => `home-category-${id}`),
     );
-    for (const id of homeCategoryIds.slice(0, 4)) {
+    expect(screen.getByTestId('home-categories-scroll').props.horizontal).toBe(true);
+    for (const id of ids) {
       const tile = screen.getByTestId(`home-category-${id}`);
-      expect(ReactNative.StyleSheet.flatten(tile.props.style).flex).toBe(1);
+      const style = ReactNative.StyleSheet.flatten(tile.props.style);
+      expect(style.width).toBeGreaterThan(0);
+      expect(style.flexShrink).toBe(0);
       await fireEvent.press(tile);
       expect(router.push).toHaveBeenLastCalledWith({
         pathname: '/category/[id]',
@@ -179,3 +186,19 @@ it.each([360, 390, 411])(
     expect(router.push).toHaveBeenLastCalledWith('/provider/join');
   },
 );
+
+it('keeps the home category row usable at double text size without truncating category labels', async () => {
+  const dimensions = { width: 360, height: 800, scale: 3, fontScale: 2 };
+  ReactNative.Dimensions.set({ window: dimensions, screen: dimensions });
+  await render(<Home />);
+  expect(screen.getByTestId('home-categories-scroll').props.horizontal).toBe(true);
+  const tile = screen.getByTestId('home-category-medical-labs');
+  expect(ReactNative.StyleSheet.flatten(tile.props.style).width).toBe(176);
+  const label = screen.getByText('معامل تحاليل');
+  expect(label.props.numberOfLines).toBeUndefined();
+  expect(label.props.allowFontScaling).not.toBe(false);
+  await fireEvent.press(tile);
+  expect(router.push).toHaveBeenLastCalledWith({
+    pathname: '/category/[id]', params: { id: 'medical-labs' },
+  });
+});

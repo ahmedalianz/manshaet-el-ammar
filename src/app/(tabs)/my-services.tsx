@@ -45,7 +45,7 @@ const publicationFilters: { id: PublicationStatus | 'all'; label: string }[] = [
 const reviewFilters: { id: ReviewStatus | 'all'; label: string }[] = [
   { id: 'all', label: 'الكل' },
   { id: 'pending', label: 'قيد المراجعة' },
-  { id: 'needs-edit', label: 'تحتاج تعديل' },
+  { id: 'needs-edit', label: 'محتاجة تعديل' },
 ];
 export default function MyServicesScreen() {
   const { compact, scrollY, ...headerScroll } = useCompactHeader();
@@ -98,6 +98,11 @@ export default function MyServicesScreen() {
             serviceReviewStatus(listing) === reviewFilter),
       )
     : [];
+  visibleListings.sort(
+    (a, b) =>
+      Number(Boolean(b.correctionRequested)) -
+      Number(Boolean(a.correctionRequested)),
+  );
   const filteredEmpty = Boolean(
     userId &&
     listings.length &&
@@ -429,7 +434,10 @@ export default function MyServicesScreen() {
                     {request.status === 'rejected' &&
                     request.rejectionReason ? (
                       <Text style={styles.body}>
-                        سبب الرفض: {request.rejectionReason}
+                        {request.correctionRequested
+                          ? 'ملاحظة الإدارة'
+                          : 'سبب الرفض'}
+                        : {request.rejectionReason}
                       </Text>
                     ) : null}
                     {request.photoReviewStatus === 'rejected' &&

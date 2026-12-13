@@ -112,14 +112,14 @@ export async function reviewRequest(
   db: Firestore,
   reviewerId: string,
   id: string,
-  decision: 'approved' | 'rejected',
+  decision: 'approved' | 'rejected' | 'changes-requested',
   reason = '',
 ) {
   if (
-    decision === 'rejected' &&
+    decision !== 'approved' &&
     (!reason.trim() || reason.trim().length > 1000)
   )
-    throw new Error('اكتب سبب الرفض، بحد أقصى ١٠٠٠ حرف.');
+    throw new Error('اكتب ملاحظة المراجعة، بحد أقصى ١٠٠٠ حرف.');
   const requestRef = reference(db, 'serviceRequests', id);
   let restorePhotoTarget: string | undefined;
   await runTransaction(db, async (transaction) => {
@@ -199,11 +199,14 @@ export async function reviewRequest(
       }
     }
     transaction.update(requestRef, {
-      status: decision,
+      status: decision === 'changes-requested' ? 'rejected' : decision,
       reviewedBy: reviewerId,
       reviewedAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
-      ...(decision === 'rejected' ? { rejectionReason: reason.trim() } : {}),
+      ...(decision !== 'approved' ? { rejectionReason: reason.trim() } : {}),
+      ...(decision === 'changes-requested'
+        ? { correctionRequested: true }
+        : {}),
     });
   });
   if (restorePhotoTarget && getPhotoApiUrl()) {
@@ -217,6 +220,50 @@ export async function reviewRequest(
     }
   }
 }
+// A correction notice is private review history; never write it to providers.
+// No slot is created: the owner's next submission uses the existing approved slot.
+export async function requestPublishedServiceEdits(
+  db: Firestore,
+  reviewerId: string,
+  providerId: string,
+  comment: string,
+) {
+  if (!comment.trim() || comment.trim().length > 1000)
+    throw new Error('اكتب ملاحظة واضحة، بحد أقصى ١٠٠٠ حرف.');
+  const providerRef = reference(db, 'providers', providerId);
+  const requestRef = doc(collection(db, 'serviceRequests'));
+  await runTransaction(db, async (transaction) => {
+    const provider = await transaction.get(providerRef);
+    const slot = await transaction.get(
+      reference(db, 'requestSlots', providerId),
+    );
+    const previous = slot.exists()
+      ? await transaction.get(
+          reference(db, 'serviceRequests', slot.data().requestId),
+        )
+      : undefined;
+    if (!provider.exists() || typeof provider.data().ownerId !== 'string')
+      throw new Error('الخدمة مبقتش منشورة. حدّث الصفحة.');
+    if (previous?.exists() && previous.data().status === 'pending')
+      throw new Error(
+        'في طلب قيد المراجعة للخدمة دي. افتحه واطلب التعديل من هناك.',
+      );
+    transaction.set(requestRef, {
+      ownerId: provider.data().ownerId,
+      providerId,
+      type: 'update',
+      status: 'rejected',
+      correctionRequested: true,
+      rejectionReason: comment.trim(),
+      proposedData: publicProjection(provider.data()),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+      reviewedAt: serverTimestamp(),
+      reviewedBy: reviewerId,
+    });
+  });
+}
+
 export async function unpublishProvider(
   db: Firestore,
   reviewerId: string,

@@ -49,6 +49,15 @@ export function latestReviewDecisions(
       (item) =>
         item.ownerId === uid &&
         owned.has(item.providerId) &&
+        !(
+          item.correctionRequested &&
+          requests.some(
+            (next) =>
+              next.ownerId === uid &&
+              next.providerId === item.providerId &&
+              next.createdAt > item.createdAt,
+          )
+        ) &&
         (item.status !== 'pending' ||
           (item.photoReviewStatus !== undefined &&
             item.photoReviewStatus !== 'pending')),
@@ -64,6 +73,8 @@ export function latestReviewDecisions(
   return [...latest.values()];
 }
 export function reviewDecisionMessage(request: ServiceRequest) {
+  if (request.status === 'rejected' && request.correctionRequested)
+    return 'خدمتك محتاجة تعديل — الإدارة بعتتلك ملاحظة';
   if (
     request.status === 'pending' &&
     (request.photoReviewStatus === 'approved' ||
@@ -82,10 +93,7 @@ export function reviewDecisionMessage(request: ServiceRequest) {
     request.status === 'approved'
       ? `تمت الموافقة على ${subject}`
       : `تم رفض ${subject}`;
-  if (
-    request.status === 'approved' &&
-    request.photoReviewStatus === 'rejected'
-  )
+  if (request.status === 'approved' && request.photoReviewStatus === 'rejected')
     return `${base} — الصورة محتاجة تعديل`;
   return base;
 }

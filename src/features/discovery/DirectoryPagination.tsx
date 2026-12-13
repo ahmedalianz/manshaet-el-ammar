@@ -66,7 +66,7 @@ export function DirectoryPagination({
       ) : null}
       {hasMore && loadMore ? (
         <ProviderAction
-          title={error ? 'إعادة محاولة تحميل باقي الخدمات' : 'تحميل خدمات أكتر'}
+          title={error ? 'إعادة محاولة تحميل باقي الخدمات' : 'في خدمات تانيه دوس لو عاوز تشوفها'}
           disabled={Boolean(fetching)}
           onPress={() => {
             void loadMore().catch(() => {});

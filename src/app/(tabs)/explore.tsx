@@ -456,7 +456,7 @@ function ExploreScreenContent() {
                     title={
                       publicError
                         ? 'جرّب تحميل باقي الخدمات'
-                        : 'تحميل خدمات أكتر'
+                        : 'في خدمات تانيه دوس لو عاوز تشوفها'
                     }
                     onPress={() => {
                       void loadMorePublicProviders().catch(() => {});

@@ -1,3 +1,8 @@
+import {
+  localDirectory,
+  resetLocalDirectory,
+} from '../src/features/local/LocalDirectory';
+import { categories as directoryCategories } from '../src/features/discovery/data/categories';
 import { useDirectorySearch } from '../src/features/discovery/DirectoryPagination';
 import type { ProviderCursor } from '../src/features/provider/firebaseRepository';
 import { searchProviders } from '../src/features/discovery/search';
@@ -7,6 +12,7 @@ import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import {
   ProviderStateProvider,
+  ownerListings,
   useProviderState,
 } from '../src/features/provider/ProviderContext';
 import * as adminRepository from '../src/features/provider/firebaseAdminRepository';
@@ -17,7 +23,11 @@ import type {
   ServiceRequest,
   ServiceValues,
 } from '../src/features/provider/types';
-jest.mock('expo-router', () => ({ useIsFocused: () => true }));
+let mockPathname = '/admin';
+jest.mock('expo-router', () => ({
+  useIsFocused: () => true,
+  usePathname: () => mockPathname,
+}));
 
 const mockAuth: {
   user: { uid: string; displayName: string; email: string } | null;
@@ -117,6 +127,7 @@ function setup() {
 }
 beforeEach(() => {
   jest.clearAllMocks();
+  mockPathname = '/admin';
   mockAuth.user = null;
   mockAuth.initializing = false;
   mockAuth.isAdmin = false;
@@ -352,9 +363,9 @@ describe('Firebase admin moderation', () => {
   });
 });
 
-it('searches beyond the first 100 providers and stops scanning when cleared', async () => {
-  const cursor = { id: 'cursor-100' } as unknown as ProviderCursor;
-  const first = Array.from({ length: 100 }, (_, i) => provider(`recent-${i}`));
+it('searches beyond the first 20 providers and stops scanning when cleared', async () => {
+  const cursor = { id: 'cursor-20' } as unknown as ProviderCursor;
+  const first = Array.from({ length: 20 }, (_, i) => provider(`recent-${i}`));
   repo.fetchPublicProviders
     .mockResolvedValueOnce({ items: first, nextCursor: cursor })
     .mockResolvedValueOnce({
@@ -376,7 +387,7 @@ it('searches beyond the first 100 providers and stops scanning when cleared', as
     },
     { wrapper, initialProps: { term: '' } },
   );
-  await waitFor(() => expect(result.current.publicProviders).toHaveLength(100));
+  await waitFor(() => expect(result.current.publicProviders).toHaveLength(20));
   expect(repo.fetchPublicProviders).toHaveBeenCalledTimes(1);
   expect(result.current.publicHasMore).toBe(true);
   expect(result.current.publicTotal).toBe(101);
@@ -392,7 +403,7 @@ it('searches beyond the first 100 providers and stops scanning when cleared', as
     cursor,
   );
   await rerender({ term: '' });
-  expect(result.current.publicProviders).toHaveLength(101);
+  expect(result.current.publicProviders).toHaveLength(21);
 });
 it('preserves prior pages on failure and retries the same cursor without duplicates', async () => {
   const cursor = { id: 'last-doc' } as unknown as ProviderCursor;
@@ -480,4 +491,165 @@ it('refreshes only the current owner listings and requests for My Services', asy
   expect(repo.fetchMyRequests).toHaveBeenCalledTimes(1);
   expect(repo.fetchPublicProviders).not.toHaveBeenCalled();
   expect(adminRepository.fetchModeration).not.toHaveBeenCalled();
+});
+
+it('keeps startup loading until the public read settles even when saved services and categories exist', async () => {
+  resetLocalDirectory();
+  localDirectory.rememberCategories(directoryCategories);
+  localDirectory.rememberProviders([
+    {
+      ...provider('cached-startup'),
+      dataSource: 'firestore',
+    },
+  ]);
+  let finish!: (
+    page: Awaited<ReturnType<typeof repository.fetchPublicProviders>>,
+  ) => void;
+  repo.fetchPublicProviders.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  const { wrapper, client } = setup();
+  const view = await renderHook(useProviderState, { wrapper });
+  try {
+    expect(view.result.current.publicProviders[0]?.cachedAt).toBeTruthy();
+    expect(view.result.current.publicLoading).toBe(true);
+    await act(async () => {
+      finish({ items: [], nextCursor: undefined });
+    });
+    await waitFor(() => expect(view.result.current.publicLoading).toBe(false));
+  } finally {
+    await view.unmount();
+    client.clear();
+    resetLocalDirectory();
+  }
+});
+
+it('loads admin data on demand, reuses it on reentry, and keeps manual refresh scoped to moderation', async () => {
+  session('user-a');
+  mockAuth.isAdmin = true;
+  mockPathname = '/';
+  jest
+    .mocked(adminRepository.fetchModeration)
+    .mockResolvedValue({ requests: [], services: [], reports: [] });
+  const { client, wrapper } = setup();
+  const view = await renderHook(useProviderState, { wrapper });
+  try {
+    await waitFor(() => expect(view.result.current.publicLoading).toBe(false));
+    expect(adminRepository.fetchModeration).not.toHaveBeenCalled();
+    mockPathname = '/admin';
+    await view.rerender(undefined);
+    await waitFor(() => expect(view.result.current.adminLoading).toBe(false));
+    expect(adminRepository.fetchModeration).toHaveBeenCalledTimes(1);
+    mockPathname = '/';
+    await view.rerender(undefined);
+    mockPathname = '/admin';
+    await view.rerender(undefined);
+    expect(adminRepository.fetchModeration).toHaveBeenCalledTimes(1);
+    jest.clearAllMocks();
+    await act(async () => {
+      await view.result.current.refresh();
+    });
+    expect(adminRepository.fetchModeration).toHaveBeenCalledTimes(1);
+    expect(repo.fetchPublicProviders).not.toHaveBeenCalled();
+    expect(repo.fetchCategories).not.toHaveBeenCalled();
+    expect(repo.fetchMyProviders).not.toHaveBeenCalled();
+    expect(repo.fetchProfile).not.toHaveBeenCalled();
+  } finally {
+    await view.unmount();
+    client.clear();
+  }
+});
+
+it('does not poll moderation while idle but still refreshes after an admin decision', async () => {
+  jest.useFakeTimers();
+  session('user-a');
+  mockAuth.isAdmin = true;
+  jest
+    .mocked(adminRepository.fetchModeration)
+    .mockResolvedValue({ requests: [], services: [], reports: [] });
+  jest.mocked(adminRepository.reviewRequest).mockResolvedValue(undefined);
+  const { client, wrapper } = setup();
+  const view = await renderHook(useProviderState, { wrapper });
+  try {
+    await waitFor(() => expect(view.result.current.adminLoading).toBe(false));
+    expect(adminRepository.fetchModeration).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(120_000);
+    });
+    expect(adminRepository.fetchModeration).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      await view.result.current.approveRequest('qa-request');
+    });
+    expect(adminRepository.fetchModeration).toHaveBeenCalledTimes(2);
+  } finally {
+    await view.unmount();
+    client.clear();
+    jest.useRealTimers();
+  }
+});
+
+describe('private admin correction state', () => {
+  const base = {
+    name: 'خدمة',
+    categoryId: 'plumbing',
+    serviceTitle: 'سباك',
+    description: '',
+    phone: '01012345678',
+    address: 'عنوان',
+  };
+  const published: ProviderListing = {
+    ...base,
+    id: 'p',
+    ownerId: 'owner',
+    status: 'approved',
+    publicationStatus: 'published',
+  };
+  const correction: ServiceRequest = {
+    id: 'comment',
+    providerId: 'p',
+    ownerId: 'owner',
+    type: 'update',
+    status: 'rejected',
+    correctionRequested: true,
+    rejectionReason: 'صحح العنوان',
+    proposedData: { ...base, address: 'عنوان مقترح' },
+    createdAt: '2026-12-14T10:00:00Z',
+  };
+  it('keeps published values visible and prepares the proposed correction for editing', () => {
+    expect(ownerListings([published], [correction])[0]).toMatchObject({
+      status: 'approved',
+      publicationStatus: 'published',
+      address: 'عنوان',
+      correctionRequested: true,
+      editRejectionReason: 'صحح العنوان',
+      correctionValues: { address: 'عنوان مقترح' },
+    });
+  });
+  it('clears attention after a new submission and after its approval', () => {
+    const next = {
+      ...correction,
+      id: 'next',
+      correctionRequested: undefined,
+      rejectionReason: undefined,
+      createdAt: '2026-12-14T11:00:00Z',
+    };
+    for (const status of ['pending', 'approved'] as const) {
+      expect(
+        ownerListings([published], [correction, { ...next, status }])[0]
+          .correctionRequested,
+      ).toBeUndefined();
+    }
+  });
+  it('keeps a new service unpublished when correction is requested', () => {
+    expect(
+      ownerListings([], [{ ...correction, type: 'create' }])[0],
+    ).toMatchObject({
+      status: 'rejected',
+      correctionRequested: true,
+      rejectionReason: 'صحح العنوان',
+    });
+  });
 });

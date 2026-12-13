@@ -240,6 +240,7 @@ export function mapRequest(
     providerId: text(data.providerId, 200),
     type: data.type as ServiceRequest['type'],
     status: data.status as ServiceRequest['status'],
+    ...(data.correctionRequested === true ? { correctionRequested: true } : {}),
     proposedData: {
       ...fromStoredValues(data.proposedData),
       ...(data.photoChange

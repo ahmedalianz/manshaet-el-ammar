@@ -83,7 +83,8 @@ function listingValues(
 ): ServiceValues {
   if (!listing) return emptyValues;
   const source =
-    proposal && listing.pendingChanges ? listing.pendingChanges : listing;
+    listing.correctionValues ??
+    (proposal && listing.pendingChanges ? listing.pendingChanges : listing);
   return {
     name: source.name,
     categoryId: source.categoryId,
@@ -332,7 +333,9 @@ export function ServiceForm({
     } catch (error) {
       draftCleared.current = false;
       if (mounted.current)
-        setDraftStorageError('مش قادرين نمسح البيانات المحفوظة من الجهاز. جرّب تاني.');
+        setDraftStorageError(
+          'مش قادرين نمسح البيانات المحفوظة من الجهاز. جرّب تاني.',
+        );
       throw error;
     }
   };
@@ -432,7 +435,9 @@ export function ServiceForm({
               onPress: () => {
                 hadSavedDraft.current = false;
                 void discardDraft(userId, draftKey).catch(() =>
-                  setDraftStorageError('مش قادرين نمسح البيانات المحفوظة. جرّب تاني.'),
+                  setDraftStorageError(
+                    'مش قادرين نمسح البيانات المحفوظة. جرّب تاني.',
+                  ),
                 );
                 draftEnabled.current = true;
               },
@@ -446,7 +451,10 @@ export function ServiceForm({
         );
       })
       .catch(() => {
-        if (active) setDraftStorageError('مش قادرين نفتح البيانات اللي كنت كاتبها. جرّب تاني.');
+        if (active)
+          setDraftStorageError(
+            'مش قادرين نفتح البيانات اللي كنت كاتبها. جرّب تاني.',
+          );
         draftEnabled.current = true;
       });
     return () => {
@@ -655,7 +663,8 @@ export function ServiceForm({
               sameNumber,
               photoDraft: activePhoto,
               submissionId: submissionId.current,
-              baseRevision: listingRef.current?.updatedAt ?? baseRevision.current,
+              baseRevision:
+                listingRef.current?.updatedAt ?? baseRevision.current,
               savedAt: new Date().toISOString(),
             },
             epoch.current,
@@ -1249,8 +1258,8 @@ export function ServiceForm({
             ) : null}
             {offlineDraftOnly ? (
               <Text style={styles.body}>
-                بتكمّل بيانات محفوظة على الجهاز. حدّث بيانات حسابك بعد رجوع الإنترنت قبل
-                الإرسال.
+                بتكمّل بيانات محفوظة على الجهاز. حدّث بيانات حسابك بعد رجوع
+                الإنترنت قبل الإرسال.
               </Text>
             ) : null}
             {adminDirect && hasPendingRequest ? (

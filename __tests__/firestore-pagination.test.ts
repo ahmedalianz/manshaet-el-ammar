@@ -35,15 +35,15 @@ beforeEach(() => {
   jest.clearAllMocks();
 });
 it('uses the last document snapshot, including its ID, as the cursor for equal timestamps', async () => {
-  const docs = documents(100);
+  const docs = documents(20);
   mockRead.mockResolvedValueOnce({ docs }).mockResolvedValueOnce({
     docs: [{ id: 'older-service', data: () => ({}) }],
   });
   const first = await fetchPublicProviders(db);
-  expect(first.nextCursor).toBe(docs[99]);
+  expect(first.nextCursor).toBe(docs[19]);
   const second = await fetchPublicProviders(db, first.nextCursor);
   expect(mockRead.mock.calls[1][0]).toMatchObject({
-    constraints: [{ startAfter: docs[99] }, { limit: 100 }],
+    constraints: [{ startAfter: docs[19] }, { limit: 20 }],
   });
   expect(second.items.map((item) => item.id)).toEqual(['older-service']);
   expect(second.nextCursor).toBeUndefined();
@@ -56,8 +56,8 @@ it('uses the last document snapshot, including its ID, as the cursor for equal t
     },
   });
 });
-it('keeps the category predicate on every 50-record page and terminates an exact page boundary', async () => {
-  const docs = documents(50);
+it('keeps the category predicate on every 20-record page and terminates an exact page boundary', async () => {
+  const docs = documents(20);
   mockRead.mockResolvedValueOnce({ docs }).mockResolvedValueOnce({ docs: [] });
   const first = await fetchCategoryProviders(db, 'plumbing');
   const last = await fetchCategoryProviders(db, 'plumbing', first.nextCursor);
@@ -69,7 +69,7 @@ it('keeps the category predicate on every 50-record page and terminates an exact
         { order: ['__name__', 'desc'] },
       ],
     },
-    constraints: [{ startAfter: docs[49] }, { limit: 50 }],
+    constraints: [{ startAfter: docs[19] }, { limit: 20 }],
   });
   expect(last.items).toEqual([]);
   expect(last.nextCursor).toBeUndefined();
@@ -84,4 +84,20 @@ it('counts the same query without a page limit or cursor', async () => {
       { order: ['__name__', 'desc'] },
     ],
   });
+});
+
+it('loads 64 services across four 20-item pages without duplicate IDs', async () => {
+  const docs = documents(64);
+  for (let offset = 0; offset < docs.length; offset += 20)
+    mockRead.mockResolvedValueOnce({ docs: docs.slice(offset, offset + 20) });
+  const ids: string[] = [];
+  let cursor: Awaited<ReturnType<typeof fetchPublicProviders>>['nextCursor'];
+  do {
+    const page = await fetchPublicProviders(db, cursor);
+    ids.push(...page.items.map((item) => item.id));
+    cursor = page.nextCursor;
+  } while (cursor);
+  expect(mockRead).toHaveBeenCalledTimes(4);
+  expect(ids).toEqual(docs.map((item) => item.id));
+  expect(new Set(ids).size).toBe(64);
 });

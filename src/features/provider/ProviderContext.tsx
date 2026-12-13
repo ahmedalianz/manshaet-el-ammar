@@ -1,3 +1,4 @@
+import { usePathname } from 'expo-router';
 import { useLocalDirectory } from '../local/LocalDirectory';
 import { confirmProviderDetails } from './confirmation';
 import {
@@ -41,6 +42,7 @@ import type { ServiceCategory, ServiceProvider } from '../discovery/types';
 import {
   fetchModeration,
   reviewRequest,
+  requestPublishedServiceEdits,
   unpublishProvider,
   restoreProvider,
   deleteProvider,
@@ -105,6 +107,10 @@ type State = {
   updateAccountName: (name: string) => Promise<void>;
   approveRequest: (id: string) => Promise<void>;
   rejectRequest: (id: string, reason: string) => Promise<void>;
+  requestEdits: (
+    target: { requestId: string } | { providerId: string },
+    comment: string,
+  ) => Promise<void>;
   submitClaim?: (input: {
     providerId: string;
     claimantName: string;
@@ -150,11 +156,16 @@ export function ownerListings(
         }
       : {};
     const pending = history.find((item) => item.status === 'pending');
+    const correction =
+      latest?.status === 'rejected' && latest.correctionRequested && !pending
+        ? { correctionRequested: true, correctionValues: latest.proposedData }
+        : {};
     if (published?.publicationStatus === 'unpublished')
       return [
         {
           ...published,
           ...photoReview,
+          ...correction,
           ...(latest?.type === 'restore' ? latest.proposedData : {}),
           status: pending
             ? 'pending'
@@ -172,6 +183,7 @@ export function ownerListings(
         {
           ...published,
           ...photoReview,
+          ...correction,
           pendingChanges: pending?.proposedData,
           editRejectionReason:
             latest?.status === 'rejected' && latest.type === 'update'
@@ -185,6 +197,7 @@ export function ownerListings(
       {
         ...latest.proposedData,
         ...photoReview,
+        ...correction,
         id,
         ownerId: latest.ownerId,
         status: latest.status === 'approved' ? 'approved' : latest.status,
@@ -197,6 +210,8 @@ export function ownerListings(
 }
 export function ProviderStateProvider({ children }: { children: ReactNode }) {
   const auth = useAuth();
+  const pathname = usePathname();
+  const onAdminScreen = pathname === '/admin' || pathname.startsWith('/admin/');
   const local = useLocalDirectory();
   const cachedProviders = local.getCachedProviders();
   const cachedCategories = local.getCachedCategories();
@@ -266,8 +281,13 @@ export function ProviderStateProvider({ children }: { children: ReactNode }) {
   const adminQuery = useQuery({
     queryKey: ['private', uid, 'moderation'],
     queryFn: () => fetchModeration(db!),
-    enabled: Boolean(db && isAdmin),
-    refetchInterval: 30_000,
+    // The admin explicitly refreshes; do not scan every collection while idle.
+    enabled: Boolean(db && isAdmin && onAdminScreen),
+    staleTime: Infinity,
+    refetchInterval: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    retry: false,
   });
   useEffect(() => {
     if (uid && !isAdmin) {
@@ -336,6 +356,13 @@ export function ProviderStateProvider({ children }: { children: ReactNode }) {
   }, [uid, auth.initializing, client]);
   const refresh = async () => {
     notifyClaimsChanged();
+    if (isAdmin && onAdminScreen) {
+      await client.invalidateQueries(
+        { queryKey: ['private', uid, 'moderation'], exact: true },
+        { throwOnError: true },
+      );
+      return;
+    }
     await Promise.all([
       client.invalidateQueries(
         { queryKey: ['public'] },
@@ -455,9 +482,7 @@ export function ProviderStateProvider({ children }: { children: ReactNode }) {
         categoriesLoading:
           Boolean(db) && categoryQuery.isPending && !cachedCategories.length,
         publicLoading:
-          Boolean(db) &&
-          (publicQuery.isPending || categoryQuery.isPending) &&
-          !(cachedCategories.length && cachedProviders.length),
+          Boolean(db) && (publicQuery.isPending || categoryQuery.isPending),
         publicError:
           publicQuery.error || categoryQuery.error
             ? firebaseMessage(publicQuery.error ?? categoryQuery.error)
@@ -517,6 +542,23 @@ export function ProviderStateProvider({ children }: { children: ReactNode }) {
         },
         approveRequest: (id) =>
           moderate((db, uid) => reviewRequest(db, uid, id, 'approved')),
+        requestEdits: (target, comment) =>
+          moderate((db, uid) =>
+            'requestId' in target
+              ? reviewRequest(
+                  db,
+                  uid,
+                  target.requestId,
+                  'changes-requested',
+                  comment,
+                )
+              : requestPublishedServiceEdits(
+                  db,
+                  uid,
+                  target.providerId,
+                  comment,
+                ),
+          ),
         rejectRequest: (id, reason) =>
           moderate((db, uid) => reviewRequest(db, uid, id, 'rejected', reason)),
         submitClaim: async (input) => {
