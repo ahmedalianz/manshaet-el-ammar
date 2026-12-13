@@ -5,6 +5,7 @@ import {
   hasRecoverableServicePhoto,
   retryRestoreServicePhoto,
   reviewRequest,
+  requestPublishedServiceEdits,
   saveAdminProvider,
   unpublishProvider,
   restoreProvider,
@@ -130,7 +131,7 @@ describe('atomic Firebase moderation', () => {
       },
     ]);
   });
-  it.each(['approved', 'rejected'] as const)(
+  it.each(['approved', 'rejected', 'changes-requested'] as const)(
     'blocks already reviewed %s requests',
     async (decision) => {
       mockData.get('serviceRequests/r1')!.status = 'approved';
@@ -543,7 +544,8 @@ describe('admin unlimited creation and direct editing of any service', () => {
         archiveStatus: 'unpublished',
         placePhoto: {
           version: 'v1',
-          thumbnailUrl: 'https://res.cloudinary.com/sx5exugy/image/upload/t.jpg',
+          thumbnailUrl:
+            'https://res.cloudinary.com/sx5exugy/image/upload/t.jpg',
           detailUrl: 'https://res.cloudinary.com/sx5exugy/image/upload/d.jpg',
           width: 1280,
           height: 960,
@@ -585,21 +587,84 @@ describe('admin unlimited creation and direct editing of any service', () => {
     expect(await hasRecoverableServicePhoto(db, 'p1')).toBe(false);
 
     const previousUrl = process.env.EXPO_PUBLIC_PHOTO_API_URL;
-    process.env.EXPO_PUBLIC_PHOTO_API_URL = 'https://photos.example.workers.dev';
+    process.env.EXPO_PUBLIC_PHOTO_API_URL =
+      'https://photos.example.workers.dev';
     const photoSpy = jest
       .spyOn(photoApi, 'photoRequest')
       .mockResolvedValue({ placePhoto });
     try {
       await retryRestoreServicePhoto('p1');
-      expect(photoSpy).toHaveBeenCalledWith(
-        '/v1/photos/services/p1/restore',
-        { method: 'POST' },
-      );
+      expect(photoSpy).toHaveBeenCalledWith('/v1/photos/services/p1/restore', {
+        method: 'POST',
+      });
     } finally {
       photoSpy.mockRestore();
       if (previousUrl === undefined)
         delete process.env.EXPO_PUBLIC_PHOTO_API_URL;
       else process.env.EXPO_PUBLIC_PHOTO_API_URL = previousUrl;
     }
+  });
+});
+
+describe('private correction requests', () => {
+  it('returns a pending request with a private comment without altering photos or public data', async () => {
+    await reviewRequest(
+      db,
+      'admin',
+      'r1',
+      'changes-requested',
+      ' وضّح العنوان ',
+    );
+    expect(mockWrites).toEqual([
+      expect.objectContaining({
+        path: 'serviceRequests/r1',
+        data: expect.objectContaining({
+          status: 'rejected',
+          correctionRequested: true,
+          rejectionReason: 'وضّح العنوان',
+        }),
+      }),
+    ]);
+    expect(mockWrites[0].data).not.toHaveProperty('photoReviewStatus');
+  });
+  it('requires a nonempty bounded comment', async () => {
+    for (const reason of ['', '  ', 'x'.repeat(1001)]) {
+      await expect(
+        reviewRequest(db, 'admin', 'r1', 'changes-requested', reason),
+      ).rejects.toThrow();
+    }
+    expect(mockWrites).toHaveLength(0);
+  });
+  it('creates a private attention record while leaving a published listing and slot untouched', async () => {
+    mockData.set('providers/p1', { ...values, ownerId: 'owner' });
+    mockData.set('serviceRequests/r1', {
+      ...mockData.get('serviceRequests/r1'),
+      status: 'approved',
+    });
+    await requestPublishedServiceEdits(db, 'admin', 'p1', 'راجع العنوان');
+    expect(mockWrites).toEqual([
+      expect.objectContaining({
+        kind: 'set',
+        path: expect.stringMatching(/^serviceRequests\//),
+        data: expect.objectContaining({
+          ownerId: 'owner',
+          providerId: 'p1',
+          type: 'update',
+          status: 'rejected',
+          correctionRequested: true,
+          rejectionReason: 'راجع العنوان',
+        }),
+      }),
+    ]);
+    expect(mockWrites[0].data?.proposedData).not.toHaveProperty(
+      'privateSecret',
+    );
+  });
+  it('does not overwrite a pending update from the published-service action', async () => {
+    mockData.set('providers/p1', { ...values, ownerId: 'owner' });
+    await expect(
+      requestPublishedServiceEdits(db, 'admin', 'p1', 'راجع العنوان'),
+    ).rejects.toThrow();
+    expect(mockWrites).toHaveLength(0);
   });
 });

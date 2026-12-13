@@ -101,7 +101,7 @@ describe('discovery card contact actions', () => {
       screen.getByRole('button', { name: `اتصال بـ ${real.name}` }),
     );
     expect(open).not.toHaveBeenCalled();
-    expect(screen.getByText('رقم الموبايل مش متاح دلوقتي')).toBeTruthy();
+    expect(screen.getByText('رقم التواصل مش متاح دلوقتي')).toBeTruthy();
   });
 });
 

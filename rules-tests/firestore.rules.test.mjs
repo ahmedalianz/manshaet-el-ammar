@@ -1550,7 +1550,10 @@ describe('photo provenance and server-managed field protection', () => {
       createdAt: serverTimestamp(),
     };
     await assertFails(
-      setDoc(doc(adminDb(), 'photoServiceCleanupJobs/acc-del'), accountDeleteJob),
+      setDoc(
+        doc(adminDb(), 'photoServiceCleanupJobs/acc-del'),
+        accountDeleteJob,
+      ),
     );
     await assertFails(
       setDoc(
@@ -1803,6 +1806,81 @@ describe('service ownership claims and transfer rules', () => {
         reviewedBy: 'admin-user',
         reviewedAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
+      }),
+    );
+  });
+});
+
+describe('private admin correction comments', () => {
+  it('allows an admin to return a request but only the owner and admins can read the comment', async () => {
+    await assertSucceeds(
+      updateDoc(doc(adminDb(), 'serviceRequests/owned-pending'), {
+        status: 'rejected',
+        correctionRequested: true,
+        rejectionReason: 'وضّح العنوان',
+        reviewedBy: 'admin-user',
+        reviewedAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertSucceeds(
+      getDoc(doc(ownerDb(), 'serviceRequests/owned-pending')),
+    );
+    await assertFails(
+      getDoc(doc(strangerDb(), 'serviceRequests/owned-pending')),
+    );
+    await assertFails(getDoc(doc(guestDb(), 'serviceRequests/owned-pending')));
+    await assertFails(
+      updateDoc(doc(ownerDb(), 'serviceRequests/owned-pending'), {
+        correctionRequested: false,
+      }),
+    );
+    // The returned request still uses the existing safe resubmission lifecycle.
+    await assertSucceeds(
+      writeSubmission(ownerDb(), 'corrected', {
+        providerId: 'pending-service',
+      }),
+    );
+  });
+  it('supports a private published-service notice without altering the published listing', async () => {
+    const ref = doc(adminDb(), 'serviceRequests/private-correction');
+    await assertSucceeds(
+      setDoc(
+        ref,
+        requestData({
+          providerId: 'owned-service',
+          type: 'update',
+          status: 'rejected',
+          correctionRequested: true,
+          rejectionReason: 'راجع رقم التواصل',
+        }),
+      ),
+    );
+    await assertSucceeds(
+      getDoc(doc(ownerDb(), 'serviceRequests/private-correction')),
+    );
+    await assertFails(
+      getDoc(doc(strangerDb(), 'serviceRequests/private-correction')),
+    );
+    await assertFails(
+      getDoc(doc(guestDb(), 'serviceRequests/private-correction')),
+    );
+    await assertSucceeds(getDoc(doc(guestDb(), 'providers/owned-service')));
+    await assertSucceeds(
+      writeSubmission(ownerDb(), 'corrected-published', {
+        providerId: 'owned-service',
+        type: 'update',
+        proposedData: values({ address: 'عنوان مصحح' }),
+      }),
+    );
+    const stillPublished = await getDoc(
+      doc(guestDb(), 'providers/owned-service'),
+    );
+    if (stillPublished.data().address !== values().address)
+      throw new Error('Pending corrections changed the public listing');
+    await assertFails(
+      writeSubmission(ownerDb(), 'forged-correction', {
+        correctionRequested: true,
       }),
     );
   });

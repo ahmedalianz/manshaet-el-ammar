@@ -46,7 +46,7 @@ export function CommunityHeader({
 }) {
   const { colors, resolved } = useAppTheme();
   const isDark = resolved === 'dark';
-  const borderColor = isDark ? '#2B4B57' : '#C9DCE8';
+  const borderColor = isDark ? colors.border : '#C9DCE8';
   const reduced = useReducedMotion();
   const progress = useSharedValue(compact ? 1 : 0);
   const { fontScale } = useWindowDimensions();
@@ -121,7 +121,7 @@ export function CommunityHeader({
         styles.header,
         overlay && styles.overlayHeader,
         headerStyle,
-        { backgroundColor: isDark ? '#122E38' : '#E6F2FA' },
+        { backgroundColor: isDark ? colors.surfaceLow : '#E6F2FA' },
       ]}
     >
       <Animated.View
@@ -139,7 +139,7 @@ export function CommunityHeader({
             logoStyle,
             {
               backgroundColor: '#FFFFFF',
-              borderColor: isDark ? '#6C9DA7' : '#B4CEDB',
+              borderColor: isDark ? colors.border : '#B4CEDB',
             },
           ]}
         >
@@ -159,7 +159,7 @@ export function CommunityHeader({
             style={[
               styles.name,
               titleStyle,
-              { color: isDark ? '#E0F3F4' : colors.primaryDark },
+              { color: isDark ? colors.textPrimary : colors.primaryDark },
             ]}
           >
             منشأة العمار
@@ -187,7 +187,7 @@ export function CommunityHeader({
               style={[
                 styles.subtitle,
                 !pageTitle && styles.measuredSubtitle,
-                { color: isDark ? '#B0CDD3' : colors.textSecondary },
+                { color: colors.textSecondary },
               ]}
             >
               {pageTitle ?? 'بلدنا أقرب'}
@@ -202,15 +202,15 @@ export function CommunityHeader({
           style={[
             styles.account,
             {
-              backgroundColor: isDark ? '#244651' : colors.actionBackground,
-              borderColor: isDark ? '#6C9DA7' : colors.surface,
+              backgroundColor: isDark ? colors.surfaceContainer : colors.actionBackground,
+              borderColor: isDark ? colors.border : colors.surface,
             },
           ]}
         >
           <MaterialCommunityIcons
             name="account-outline"
             size={25}
-            color={isDark ? '#D1EFF1' : colors.onPrimary}
+            color={isDark ? colors.primary : colors.onPrimary}
             accessibilityElementsHidden
           />
         </Pressable>

@@ -35,11 +35,11 @@ function setup() {
     );
   };
 }
-it('finds an older matching category service after the first 50 records', async () => {
+it('finds an older matching category service after the first 20 records', async () => {
   const cursor = { id: 'fiftieth' } as unknown as ProviderCursor;
   fetch
     .mockResolvedValueOnce({
-      items: Array.from({ length: 50 }, (_, i) => ({
+      items: Array.from({ length: 20 }, (_, i) => ({
         ...providers[0],
         id: `recent-${i}`,
       })),
@@ -62,7 +62,7 @@ it('finds an older matching category service after the first 50 records', async 
     },
     { wrapper: setup(), initialProps: { term: '' } },
   );
-  await waitFor(() => expect(result.current.data).toHaveLength(50));
+  await waitFor(() => expect(result.current.data).toHaveLength(20));
   expect(fetch).toHaveBeenCalledTimes(1);
   expect(result.current.total).toBe(51);
   await rerender({ term: 'الفريد' });

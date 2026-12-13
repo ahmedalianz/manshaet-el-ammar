@@ -42,6 +42,7 @@ async function fetchCategoriesFromServer(db: Firestore) {
   );
   return snapshot.docs.map((item) => mapCategory(item.id, item.data()));
 }
+const PROVIDER_PAGE_SIZE = 20;
 export type ProviderCursor = QueryDocumentSnapshot | undefined;
 export type ProviderPage = {
   items: ReturnType<typeof mapProvider>[];
@@ -80,14 +81,14 @@ async function fetchPublicProvidersFromServer(
   db: Firestore,
   cursor?: ProviderCursor,
 ) {
-  return fetchProviderPage(db, 100, undefined, cursor);
+  return fetchProviderPage(db, PROVIDER_PAGE_SIZE, undefined, cursor);
 }
 async function fetchCategoryProvidersFromServer(
   db: Firestore,
   id: string,
   cursor?: ProviderCursor,
 ) {
-  return fetchProviderPage(db, 50, id, cursor);
+  return fetchProviderPage(db, PROVIDER_PAGE_SIZE, id, cursor);
 }
 export async function fetchProviderTotal(db: Firestore, categoryId?: string) {
   const snapshot = await readWithDeadline(

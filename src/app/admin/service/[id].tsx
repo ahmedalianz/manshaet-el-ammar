@@ -1,3 +1,4 @@
+import { RequestEditsAction } from '../../../features/admin/RequestEditsAction';
 import { ServiceOwner } from '../../../features/admin/ServiceOwner';
 import { RecoverServicePhotoAction } from '../../../features/admin/AdminPhotoReview';
 import { useAdminService } from '../../../features/admin/useAdminService';
@@ -77,6 +78,7 @@ function ServiceDetails() {
                 })
               }
             />
+            <RequestEditsAction target={{ providerId: service.id }} />
             <RecoverServicePhotoAction service={service} onRestored={retry} />
             <UnpublishAction id={service.id} />
             <DeleteServiceAction id={service.id} />

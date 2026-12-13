@@ -102,12 +102,13 @@ function HomeScreenContent() {
         params: { id: result.provider.id },
       });
   };
-  const homeCategories = homeCategoryIds
-    .flatMap((id) => {
+  const homeCategories = [
+    ...homeCategoryIds.flatMap((id) => {
       const category = categories.find((item) => item.id === id);
       return category ? [category] : [];
-    })
-    .slice(0, 4);
+    }),
+    ...categories.filter((category) => !homeCategoryIds.includes(category.id)),
+  ];
   const accentSurfaces = [
     colors.categoryBlue,
     colors.categoryTeal,
@@ -320,7 +321,13 @@ function HomeScreenContent() {
               <RemoteDataNotice />
               <View style={styles.section}>
                 {sectionHeading('استكشف الأقسام', 'كل الأقسام')}
-                <View style={styles.categoryRow}>
+                <ScrollView
+                  testID="home-categories-scroll"
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  style={styles.categoryScroller}
+                  contentContainerStyle={styles.categoryRow}
+                >
                   {homeCategories.map((category, index) => (
                     <Pressable
                       key={category.id}
@@ -333,7 +340,10 @@ function HomeScreenContent() {
                           params: { id: category.id },
                         })
                       }
-                      style={styles.categoryCard}
+                      style={[
+                        styles.categoryCard,
+                        { width: Math.round(88 * Math.max(1, fontScale)) },
+                      ]}
                     >
                       <View
                         style={[
@@ -356,7 +366,7 @@ function HomeScreenContent() {
                       </Text>
                     </Pressable>
                   ))}
-                </View>
+                </ScrollView>
               </View>
               <View style={styles.providersSection}>
                 {sectionHeading('خدمات في بلدنا', 'عرض الكل')}
@@ -451,13 +461,14 @@ const createStyles = (c: ThemeColors) =>
       textAlign: 'right',
       writingDirection: 'rtl',
     },
+    categoryScroller: { flexGrow: 0 },
     categoryRow: {
       flexDirection: 'row',
       gap: spacing.sm,
+      paddingVertical: 1,
     },
     categoryCard: {
-      flex: 1,
-      minWidth: 0,
+      flexShrink: 0,
       backgroundColor: c.surface,
       borderWidth: 1,
       borderColor: c.border,

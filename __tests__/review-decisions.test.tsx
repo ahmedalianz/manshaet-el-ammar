@@ -187,3 +187,22 @@ it('surfaces independent photo review decisions before and after text moderation
     ]),
   );
 });
+
+it('does not keep an attention notification after the provider resubmits', () => {
+  const correction: ServiceRequest = {
+    ...approved,
+    status: 'rejected',
+    correctionRequested: true,
+    rejectionReason: 'صحح العنوان',
+  };
+  const resubmission: ServiceRequest = {
+    ...approved,
+    id: 'resubmitted',
+    status: 'pending',
+    createdAt: '2026-11-12T10:00:00Z',
+    reviewedAt: undefined,
+  };
+  expect(
+    latestReviewDecisions('owner', listings, [correction, resubmission]),
+  ).toEqual([]);
+});

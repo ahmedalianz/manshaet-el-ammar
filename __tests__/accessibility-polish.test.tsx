@@ -1,7 +1,7 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import { render, screen } from './helpers/render';
 import { StyleSheet } from 'react-native';
-import { colors } from '../src/theme/colors';
+import { colors, darkColors } from '../src/theme/colors';
 import { MyServiceCard } from '../src/features/provider/MyServiceCard';
 import { initialMockState, getMyServices } from './fixtures/moderation';
 import { SectionTitle } from '../src/features/discovery/components/DiscoveryUi';
@@ -61,6 +61,22 @@ describe('actual theme contrast pairs', () => {
     ));
   it('gives input borders sufficient non-text contrast', () =>
     expect(contrast(colors.muted, colors.surface)).toBeGreaterThanOrEqual(3));
+});
+
+describe('dark theme contrast', () => {
+  it.each(['background', 'surface', 'surfaceLow', 'surfaceContainer'] as const)(
+    'keeps copy, links and errors readable on %s', (surface) => {
+      for (const foreground of ['textPrimary', 'textSecondary', 'muted', 'primary', 'error'] as const) {
+        expect(contrast(darkColors[foreground], darkColors[surface])).toBeGreaterThanOrEqual(4.5);
+      }
+    },
+  );
+  it('keeps primary action labels readable', () => {
+    expect(contrast(darkColors.onPrimary, darkColors.actionBackground)).toBeGreaterThanOrEqual(4.5);
+  });
+  it('keeps input boundaries distinguishable', () => {
+    expect(contrast(darkColors.inputBorder, darkColors.inputBackground)).toBeGreaterThanOrEqual(3);
+  });
 });
 
 describe('wrapping and accessible state labels', () => {

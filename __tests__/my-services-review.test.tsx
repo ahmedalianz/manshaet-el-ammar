@@ -15,7 +15,8 @@ import type {
   ProviderListing,
   ServiceRequest,
 } from '../src/features/provider/types';
-const render: typeof themedRender = (element, options) => themedRender(element, { ...options, wrapper: FeedbackProvider });
+const render: typeof themedRender = (element, options) =>
+  themedRender(element, { ...options, wrapper: FeedbackProvider });
 
 const mockRefresh = jest.fn<() => Promise<void>>().mockResolvedValue();
 let mockFocused = true;
@@ -181,4 +182,23 @@ it('opens review results and shows approved decision details', async () => {
     screen.getByRole('button', { name: 'إغلاق نتائج المراجعة' }),
   );
   expect(screen.queryByRole('header', { name: 'نتائج المراجعة' })).toBeNull();
+});
+
+it('shows the private admin comment and attention badge while a service stays published', async () => {
+  mockState.listings = [
+    {
+      ...listing,
+      status: 'approved',
+      publicationStatus: 'published',
+      correctionRequested: true,
+      editRejectionReason: 'وضّح العنوان ورقم العمارة',
+    },
+  ];
+  mockState.requests = [];
+  await render(<MyServices />);
+  expect(screen.getByText('محتاجة تعديل')).toBeTruthy();
+  expect(screen.getByText('ملاحظة الإدارة')).toBeTruthy();
+  expect(screen.getByText('وضّح العنوان ورقم العمارة')).toBeTruthy();
+  expect(screen.getByText('ظاهرة حاليًا')).toBeTruthy();
+  expect(screen.getByText('تعديل وإعادة الإرسال')).toBeTruthy();
 });

@@ -592,7 +592,7 @@ const createStyles = (colors: ThemeColors) =>
       gap: 6,
     },
     activeChip: {
-      backgroundColor: colors.primary,
+      backgroundColor: colors.actionBackground,
       borderColor: colors.primary,
     },
     alertChip: {

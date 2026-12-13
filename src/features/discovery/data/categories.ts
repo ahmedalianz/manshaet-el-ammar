@@ -136,6 +136,23 @@ export const categories: ServiceCategory[] = [
     ],
   },
   {
+    id: 'medical-labs',
+    name: 'معامل تحاليل',
+    description: 'معامل التحاليل الطبية والفحوصات المعملية',
+    icon: 'microscope',
+    group: 'health',
+    keywords: [
+      'معمل',
+      'معامل',
+      'تحاليل',
+      'تحليل',
+      'تحاليل طبية',
+      'مختبر',
+      'مختبرات',
+      'فحوصات',
+    ],
+  },
+  {
     id: 'other',
     name: 'خدمات تانية',
     description: 'أي خدمة تانية مش موجودة في الأقسام المتاحة',

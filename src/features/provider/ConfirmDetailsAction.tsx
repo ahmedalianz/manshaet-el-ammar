@@ -367,7 +367,7 @@ const createStyles = (colors: ThemeColors) =>
       borderRadius: 20,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: colors.primary,
+      backgroundColor: colors.actionBackground,
     },
     headingCopy: { flex: 1 },
     eyebrow: {
@@ -440,7 +440,7 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       justifyContent: 'center',
       gap: 10,
-      backgroundColor: colors.primary,
+      backgroundColor: colors.actionBackground,
     },
     confirmText: {
       ...typography.button,

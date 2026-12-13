@@ -34,7 +34,11 @@ export function serviceReviewStatus(
   listing: ProviderListing,
 ): ReviewStatus | null {
   if (listing.status === 'pending' || listing.pendingChanges) return 'pending';
-  if (listing.status === 'rejected' || listing.editRejectionReason)
+  if (
+    listing.correctionRequested ||
+    listing.status === 'rejected' ||
+    listing.editRejectionReason
+  )
     return 'needs-edit';
   return null;
 }
@@ -93,27 +97,31 @@ export function MyServiceCard({
         : unpublished
           ? 'تصحيح قيد المراجعة'
           : 'طلب إضافة قيد المراجعة'
-      : needsAction
-        ? listing.editRejectionReason
-          ? 'تعديلات تحتاج تعديل'
-          : 'مطلوب تعديل وإعادة الإرسال'
-        : null;
-  const explanation = unpublished
-    ? listing.status === 'pending'
-      ? 'تصحيحك اتبعت للمراجعة. الخدمة هتفضل مخفية لحد الموافقة.'
-      : 'الخدمة مخفية من الدليل. راجع السبب وصحّح البيانات وابعتها للمراجعة.'
-    : listing.editRejectionReason
-      ? `خدمتك الحالية لسه منشورة. سبب رفض التعديلات: ${listing.editRejectionReason}`
-      : pendingChanges
-        ? 'خدمتك الحالية لسه ظاهرة لأهل البلد، والتعديلات الجديدة هتظهر بعد الموافقة.'
-        : listing.status === 'approved'
-          ? 'خدمتك ظاهرة حاليًا لأهل البلد.'
-          : listing.status === 'rejected'
-            ? listing.rejectionReason ||
-              'راجع بيانات خدمتك وعدّلها قبل ما تبعتها تاني.'
-            : 'خدمتك قيد المراجعة، وهتظهر للناس بعد الموافقة عليها.';
+      : listing.correctionRequested
+        ? 'محتاجة تعديل'
+        : needsAction
+          ? listing.editRejectionReason
+            ? 'تعديلات تحتاج تعديل'
+            : 'مطلوب تعديل وإعادة الإرسال'
+          : null;
+  const explanation = listing.correctionRequested
+    ? 'الإدارة بعتتلك ملاحظة. راجعها وعدّل البيانات وابعتها للمراجعة.'
+    : unpublished
+      ? listing.status === 'pending'
+        ? 'تصحيحك اتبعت للمراجعة. الخدمة هتفضل مخفية لحد الموافقة.'
+        : 'الخدمة مخفية من الدليل. راجع السبب وصحّح البيانات وابعتها للمراجعة.'
+      : listing.editRejectionReason
+        ? `خدمتك الحالية لسه منشورة. سبب رفض التعديلات: ${listing.editRejectionReason}`
+        : pendingChanges
+          ? 'خدمتك الحالية لسه ظاهرة لأهل البلد، والتعديلات الجديدة هتظهر بعد الموافقة.'
+          : listing.status === 'approved'
+            ? 'خدمتك ظاهرة حاليًا لأهل البلد.'
+            : listing.status === 'rejected'
+              ? listing.rejectionReason ||
+                'راجع بيانات خدمتك وعدّلها قبل ما تبعتها تاني.'
+              : 'خدمتك قيد المراجعة، وهتظهر للناس بعد الموافقة عليها.';
   const statusDescription = needsAction
-    ? listing.status === 'approved'
+    ? publication === 'published'
       ? 'خدمتك الحالية لسه منشورة. راجع الملاحظات وعدّل البيانات وابعت التعديلات للمراجعة.'
       : 'راجع الملاحظات وعدّل البيانات، ثم أعد إرسال الطلب للمراجعة.'
     : review === 'pending'
@@ -249,7 +257,10 @@ export function MyServiceCard({
               {reviewDecision.status === 'rejected' &&
               reviewDecision.rejectionReason ? (
                 <Text style={styles.noticeText}>
-                  سبب الرفض: {reviewDecision.rejectionReason}
+                  {reviewDecision.correctionRequested
+                    ? 'ملاحظة الإدارة'
+                    : 'سبب الرفض'}
+                  : {reviewDecision.rejectionReason}
                 </Text>
               ) : null}
               {reviewDecision.photoReviewStatus === 'rejected' &&
@@ -329,7 +340,11 @@ export function MyServiceCard({
                 color={colors.error}
                 accessibilityElementsHidden
               />
-              <Text style={styles.reasonLabel}>ملاحظة المراجعة</Text>
+              <Text style={styles.reasonLabel}>
+                {listing.correctionRequested
+                  ? 'ملاحظة الإدارة'
+                  : 'ملاحظة المراجعة'}
+              </Text>
             </View>
             <Text style={styles.reasonText}>{reviewReason}</Text>
           </View>

@@ -431,3 +431,32 @@ describe('landline publication consent', () => {
     expect(mockSubmit.mock.calls[0][0].phone).toBe('0132427470');
   });
 });
+
+it('starts corrections from the returned proposed details rather than discarding the provider edit', async () => {
+  const published = {
+    id: 'p',
+    ownerId: 'owner',
+    status: 'approved' as const,
+    publicationStatus: 'published' as const,
+    name: 'اسم منشور',
+    categoryId: 'plumbing',
+    serviceTitle: 'سباك',
+    description: '',
+    phone: '01012345678',
+    address: 'عنوان',
+  };
+  await render(
+    <FeedbackProvider>
+      <ServiceForm
+        listing={{
+          ...published,
+          correctionRequested: true,
+          correctionValues: { ...published, name: 'اسم مقترح محتاج تعديل' },
+        }}
+      />
+    </FeedbackProvider>,
+  );
+  expect(screen.getByLabelText('الاسم اللي هيظهر للناس *').props.value).toBe(
+    'اسم مقترح محتاج تعديل',
+  );
+});

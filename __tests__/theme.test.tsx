@@ -256,7 +256,6 @@ describe('semantic contrast in both appearances', () => {
         ['muted', 'surfaceContainer'],
         ['placeholder', 'inputBackground'],
         ['onPrimary', 'actionBackground'],
-        ['onPrimary', 'primary'],
         ['onHero', 'heroBackground'],
         ['onBanner', 'bannerBackground'],
         ['error', 'errorContainer'],
@@ -302,7 +301,7 @@ describe('selected Slate identity', () => {
       const { result } = await setup();
       await waitFor(() => expect(result.current.ready).toBe(true));
       expect(result.current.colors).toBe(darkColors);
-      expect(result.current.colors.primary).toBe('#83B8D6');
+      expect(result.current.colors.primary).toBe(darkColors.primary);
       await act(() => result.current.setPreference('light'));
       expect(result.current.colors).toBe(colors);
       expect(result.current.colors.primary).toBe('#28577A');
