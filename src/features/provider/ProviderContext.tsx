@@ -32,6 +32,7 @@ import {
   fetchMyProviders,
   fetchMyRequests,
   submitRequest,
+  replyToCorrection,
   updateProfile,
   fetchProfile,
 } from './firebaseRepository';
@@ -117,6 +118,7 @@ type State = {
     target: { requestId: string } | { providerId: string },
     comment: string,
   ) => Promise<void>;
+  replyToAdmin: (requestId: string, comment: string) => Promise<void>;
   submitClaim?: (input: {
     providerId: string;
     claimantName: string;
@@ -164,14 +166,22 @@ export function ownerListings(
     const pending = history.find((item) => item.status === 'pending');
     const correction =
       latest?.status === 'rejected' && latest.correctionRequested && !pending
-        ? { correctionRequested: true, correctionValues: latest.proposedData }
+        ? {
+            correctionRequested: true,
+            correctionValues: latest.proposedData,
+            correctionRequestId: latest.id,
+          }
         : {};
+    const reply = latest?.providerReply
+      ? { providerReply: latest.providerReply }
+      : {};
     if (published?.publicationStatus === 'unpublished')
       return [
         {
           ...published,
           ...photoReview,
           ...correction,
+          ...reply,
           ...(latest?.type === 'restore' ? latest.proposedData : {}),
           status: pending
             ? 'pending'
@@ -190,6 +200,7 @@ export function ownerListings(
           ...published,
           ...photoReview,
           ...correction,
+          ...reply,
           pendingChanges: pending?.proposedData,
           editRejectionReason:
             latest?.status === 'rejected' && latest.type === 'update'
@@ -204,6 +215,7 @@ export function ownerListings(
         ...latest.proposedData,
         ...photoReview,
         ...correction,
+        ...reply,
         id,
         ownerId: latest.ownerId,
         status: latest.status === 'approved' ? 'approved' : latest.status,
@@ -566,6 +578,22 @@ export function ProviderStateProvider({ children }: { children: ReactNode }) {
                   comment,
                 ),
           ),
+        replyToAdmin: async (requestId, comment) => {
+          try {
+            const session = requireSession();
+            await replyToCorrection(
+              session.database,
+              session.uid,
+              requestId,
+              comment,
+            );
+            await client.invalidateQueries({
+              queryKey: ['private', session.uid],
+            });
+          } catch (error) {
+            throw new Error(firebaseMessage(error));
+          }
+        },
         rejectRequest: (id, reason) =>
           moderate((db, uid) => reviewRequest(db, uid, id, 'rejected', reason)),
         submitClaim: async (input) => {

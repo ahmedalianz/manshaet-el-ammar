@@ -241,6 +241,13 @@ export function mapRequest(
     type: data.type as ServiceRequest['type'],
     status: data.status as ServiceRequest['status'],
     ...(data.correctionRequested === true ? { correctionRequested: true } : {}),
+    ...(data.replyToRequestId
+      ? { replyToRequestId: text(data.replyToRequestId, 128) }
+      : {}),
+    ...(data.providerReply
+      ? { providerReply: text(data.providerReply, 1000) }
+      : {}),
+    ...(data.adminNote ? { adminNote: text(data.adminNote, 1000) } : {}),
     proposedData: {
       ...fromStoredValues(data.proposedData),
       ...(data.photoChange

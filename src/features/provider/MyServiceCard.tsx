@@ -6,6 +6,7 @@ import { PrivatePhotoPreview } from '../photos/PrivatePhotoPreview';
 import { categoryImages } from '../discovery/data/categoryImages';
 import { ServiceStatusArtwork } from '../../components/brand/ServiceStatusArtwork';
 import { ConfirmDetailsAction } from './ConfirmDetailsAction';
+import { CorrectionReplyAction } from './CorrectionReplyAction';
 import type { ServiceCategory } from '../discovery/types';
 import { MotionPressable as Pressable } from '../../components/ui/Motion';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -105,7 +106,7 @@ export function MyServiceCard({
             : 'مطلوب تعديل وإعادة الإرسال'
           : null;
   const explanation = listing.correctionRequested
-    ? 'الإدارة بعتتلك ملاحظة. راجعها وعدّل البيانات وابعتها للمراجعة.'
+    ? 'الإدارة بعتتلك ملاحظة. ممكن تعدّل البيانات أو تبعت رد يوضّح موقفك.'
     : unpublished
       ? listing.status === 'pending'
         ? 'تصحيحك اتبعت للمراجعة. الخدمة هتفضل مخفية لحد الموافقة.'
@@ -121,9 +122,13 @@ export function MyServiceCard({
                 'راجع بيانات خدمتك وعدّلها قبل ما تبعتها تاني.'
               : 'خدمتك قيد المراجعة، وهتظهر للناس بعد الموافقة عليها.';
   const statusDescription = needsAction
-    ? publication === 'published'
-      ? 'خدمتك الحالية لسه منشورة. راجع الملاحظات وعدّل البيانات وابعت التعديلات للمراجعة.'
-      : 'راجع الملاحظات وعدّل البيانات، ثم أعد إرسال الطلب للمراجعة.'
+    ? listing.correctionRequested
+      ? publication === 'published'
+        ? 'خدمتك الحالية لسه منشورة. راجع الملاحظات، وعدّل البيانات أو رد على الإدارة بتوضيح.'
+        : 'راجع الملاحظات، وعدّل البيانات أو رد على الإدارة بتوضيح للمراجعة.'
+      : publication === 'published'
+        ? 'خدمتك الحالية لسه منشورة. راجع الملاحظات وعدّل البيانات وابعت التعديلات للمراجعة.'
+        : 'راجع الملاحظات وعدّل البيانات، ثم أعد إرسال الطلب للمراجعة.'
     : review === 'pending'
       ? pendingChanges
         ? 'خدمتك الحالية لسه ظاهرة لأهل البلد، والتعديلات الجديدة هتظهر بعد الموافقة.'
@@ -518,6 +523,17 @@ export function MyServiceCard({
             {deleting ? 'بنحذف الخدمة…' : 'حذف الخدمة نهائيًا'}
           </Text>
         </Pressable>
+      ) : null}
+      {listing.correctionRequested && listing.correctionRequestId ? (
+        <CorrectionReplyAction
+          requestId={listing.correctionRequestId}
+          adminNote={reviewReason}
+        />
+      ) : null}
+      {listing.providerReply ? (
+        <Text style={styles.noticeText}>
+          ردك على الإدارة: {listing.providerReply}
+        </Text>
       ) : null}
       {listing.status !== 'pending' ? (
         <View style={styles.actions}>

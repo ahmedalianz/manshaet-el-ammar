@@ -196,6 +196,17 @@ function RequestDetails() {
       {request.rejectionReason ? (
         <Text style={providerStyles.notice}>{request.rejectionReason}</Text>
       ) : null}
+      {request.providerReply ? (
+        <>
+          <Text style={providerStyles.notice}>
+            ملاحظة الإدارة السابقة: {request.adminNote}
+          </Text>
+          <Text accessibilityRole="header" style={providerStyles.label}>
+            رد صاحب الخدمة بدون تعديل البيانات
+          </Text>
+          <Text style={providerStyles.body}>{request.providerReply}</Text>
+        </>
+      ) : null}
       {request.type === 'create' || request.type === 'restore' ? (
         <ReadonlyFields values={request.proposedData} />
       ) : current ? (

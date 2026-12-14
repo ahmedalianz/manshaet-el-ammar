@@ -19,6 +19,9 @@ const render: typeof themedRender = (element, options) =>
   themedRender(element, { ...options, wrapper: FeedbackProvider });
 
 const mockRefresh = jest.fn<() => Promise<void>>().mockResolvedValue();
+const mockReplyToAdmin = jest
+  .fn<(id: string, comment: string) => Promise<void>>()
+  .mockResolvedValue();
 let mockFocused = true;
 const listing: ProviderListing = {
   ...providers[0],
@@ -44,6 +47,7 @@ const mockState = {
   privateError: null,
   privateRefreshing: false,
   refresh: mockRefresh,
+  replyToAdmin: mockReplyToAdmin,
   refreshMyServices: mockRefresh,
 };
 jest.mock('expo-router', () => ({
@@ -201,4 +205,43 @@ it('shows the private admin comment and attention badge while a service stays pu
   expect(screen.getByText('وضّح العنوان ورقم العمارة')).toBeTruthy();
   expect(screen.getByText('ظاهرة حاليًا')).toBeTruthy();
   expect(screen.getByText('تعديل وإعادة الإرسال')).toBeTruthy();
+});
+
+it('lets a provider explain the requested correction without editing service details', async () => {
+  mockState.listings = [
+    {
+      ...listing,
+      status: 'approved',
+      publicationStatus: 'published',
+      correctionRequested: true,
+      correctionRequestId: 'correction-note',
+      editRejectionReason: 'وضّح المواعيد',
+    },
+  ];
+  mockState.requests = [];
+  await render(<MyServices />);
+  await fireEvent.press(
+    screen.getByRole('button', { name: 'الرد على الإدارة بدون تعديل' }),
+  );
+  expect(screen.getByText('ملاحظة الإدارة: وضّح المواعيد')).toBeTruthy();
+  await fireEvent.press(
+    screen.getByRole('button', { name: 'إرسال الرد للمراجعة' }),
+  );
+  expect(mockReplyToAdmin).not.toHaveBeenCalled();
+  await fireEvent.changeText(
+    screen.getByLabelText('ردك على الإدارة'),
+    '  مفيش مواعيد ثابتة، بالتليفون  ',
+  );
+  await fireEvent.press(
+    screen.getByRole('button', { name: 'إرسال الرد للمراجعة' }),
+  );
+  await waitFor(() =>
+    expect(mockReplyToAdmin).toHaveBeenCalledWith(
+      'correction-note',
+      'مفيش مواعيد ثابتة، بالتليفون',
+    ),
+  );
+  expect(
+    screen.queryByRole('header', { name: 'الرد على ملاحظة الإدارة' }),
+  ).toBeNull();
 });

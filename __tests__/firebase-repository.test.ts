@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import type { Firestore } from '@firebase/firestore';
-import { submitRequest } from '../src/features/provider/firebaseRepository';
+import {
+  submitRequest,
+  replyToCorrection,
+} from '../src/features/provider/firebaseRepository';
 import { toStoredValues } from '../src/features/provider/firebaseMapping';
 const mockData = new Map<string, Record<string, unknown>>();
 const mockWrites: { path: string; data: Record<string, unknown> }[] = [];
@@ -37,6 +40,72 @@ jest.mock('@firebase/firestore', () => ({
     }),
 }));
 const db = {} as Firestore;
+
+describe('correction explanation replies', () => {
+  const seedCorrection = () =>
+    mockData.set('serviceRequests/correction', {
+      ownerId: 'owner',
+      providerId: 'p',
+      type: 'update',
+      status: 'rejected',
+      correctionRequested: true,
+      rejectionReason: 'وضّح المواعيد',
+      proposedData: toStoredValues(values),
+      createdAt: { toMillis: () => 100 },
+    });
+  it('resubmits unchanged details with a trimmed private reply and no public writes', async () => {
+    seedCorrection();
+    await replyToCorrection(db, 'owner', 'correction', '  مفيش مواعيد ثابتة  ');
+    expect(mockWrites).toEqual([
+      {
+        path: 'serviceRequests/reply-correction',
+        data: expect.objectContaining({
+          providerReply: 'مفيش مواعيد ثابتة',
+          adminNote: 'وضّح المواعيد',
+          replyToRequestId: 'correction',
+          proposedData: toStoredValues(values),
+          status: 'pending',
+          consent: true,
+        }),
+      },
+      {
+        path: 'requestSlots/p',
+        data: expect.objectContaining({
+          requestId: 'reply-correction',
+          ownerId: 'owner',
+        }),
+      },
+    ]);
+  });
+  it('rejects empty replies and another owner’s correction', async () => {
+    seedCorrection();
+    await expect(
+      replyToCorrection(db, 'owner', 'correction', '   '),
+    ).rejects.toThrow();
+    await expect(
+      replyToCorrection(db, 'stranger', 'correction', 'رد'),
+    ).rejects.toThrow();
+    expect(mockWrites).toHaveLength(0);
+  });
+  it('blocks duplicate replies and newer pending submissions', async () => {
+    seedCorrection();
+    mockData.set('serviceRequests/reply-correction', { status: 'pending' });
+    await expect(
+      replyToCorrection(db, 'owner', 'correction', 'رد'),
+    ).rejects.toThrow('قبل كده');
+    mockData.delete('serviceRequests/reply-correction');
+    mockData.set('requestSlots/p', {
+      ownerId: 'owner',
+      requestId: 'newer',
+      updatedAt: { toMillis: () => 200 },
+    });
+    mockData.set('serviceRequests/newer', { status: 'pending' });
+    await expect(
+      replyToCorrection(db, 'owner', 'correction', 'رد'),
+    ).rejects.toThrow('أحدث');
+    expect(mockWrites).toHaveLength(0);
+  });
+});
 const values = {
   serviceMode: 'fixed' as const,
   name: 'أحمد',

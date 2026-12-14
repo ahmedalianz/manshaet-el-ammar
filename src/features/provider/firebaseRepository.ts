@@ -287,6 +287,74 @@ export async function submitRequest(
   });
   return providerId;
 }
+/** Resubmit the unchanged proposal with a private explanation, preserving review history. */
+export async function replyToCorrection(
+  db: Firestore,
+  uid: string,
+  sourceId: string,
+  comment: string,
+): Promise<void> {
+  const reply = comment.trim();
+  if (!reply || reply.length > 1000)
+    throw new Error('اكتب ردك على الإدارة، بحد أقصى ١٠٠٠ حرف.');
+  checkedId(uid);
+  checkedId(sourceId);
+  const replyId = checkedId(`reply-${sourceId}`);
+  const requestRef = doc(db, 'serviceRequests', replyId);
+  await runTransaction(db, async (transaction) => {
+    const source = await transaction.get(doc(db, 'serviceRequests', sourceId));
+    if (
+      !source.exists() ||
+      source.data().ownerId !== uid ||
+      source.data().status !== 'rejected' ||
+      source.data().correctionRequested !== true
+    )
+      throw new Error('طلب التعديل ده مبقاش متاح للرد. حدّث خدماتك.');
+    const data = source.data();
+    const slotRef = doc(db, 'requestSlots', checkedId(data.providerId));
+    const slot = await transaction.get(slotRef);
+    const existing = await transaction.get(requestRef);
+    if (existing.exists()) throw new Error('ردك اتبعت قبل كده. حدّث خدماتك.');
+    const previous = slot.exists()
+      ? await transaction.get(
+          doc(db, 'serviceRequests', checkedId(slot.data().requestId)),
+        )
+      : undefined;
+    if (
+      slot.exists() &&
+      (slot.data().ownerId !== uid ||
+        (slot.data().requestId !== sourceId &&
+          (previous?.data()?.status === 'pending' ||
+            data.createdAt.toMillis() < slot.data().updatedAt.toMillis())))
+    )
+      throw new Error('في طلب أحدث للخدمة دي. حدّث خدماتك قبل الرد.');
+    const now = serverTimestamp();
+    transaction.set(requestRef, {
+      ownerId: uid,
+      providerId: data.providerId,
+      type: data.type,
+      status: 'pending',
+      proposedData: data.proposedData,
+      replyToRequestId: sourceId,
+      providerReply: reply,
+      adminNote: data.rejectionReason,
+      consent: true,
+      consentedAt: now,
+      createdAt: now,
+      updatedAt: now,
+    });
+    transaction.set(slotRef, {
+      ownerId: uid,
+      providerId: data.providerId,
+      requestId: replyId,
+      updatedAt: now,
+      ...(data.proposedData.weeklyHours
+        ? { weeklyHours: data.proposedData.weeklyHours }
+        : {}),
+    });
+  });
+}
+
 export async function updateProfile(
   db: Firestore,
   uid: string,

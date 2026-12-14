@@ -1885,3 +1885,87 @@ describe('private admin correction comments', () => {
     );
   });
 });
+
+describe('private correction replies', () => {
+  const source = () =>
+    historicalRequest({
+      providerId: 'owned-service',
+      type: 'update',
+      status: 'rejected',
+      correctionRequested: true,
+      rejectionReason: 'وضّح المواعيد',
+    });
+  const sendReply = (db, extra = {}, includeSlot = true) => {
+    const batch = writeBatch(db);
+    batch.set(
+      doc(db, 'serviceRequests', 'reply-correction-note'),
+      requestData({
+        providerId: 'owned-service',
+        type: 'update',
+        replyToRequestId: 'correction-note',
+        providerReply: 'مفيش مواعيد ثابتة',
+        adminNote: 'وضّح المواعيد',
+        ...extra,
+      }),
+    );
+    if (includeSlot)
+      batch.set(
+        doc(db, 'requestSlots', 'owned-service'),
+        slotData('reply-correction-note', 'owned-service'),
+      );
+    return batch.commit();
+  };
+  beforeEach(async () => {
+    await seed({ 'serviceRequests/correction-note': source() });
+  });
+  it('allows the owner to reply without altering details and keeps replies private', async () => {
+    await assertSucceeds(sendReply(ownerDb()));
+    await assertSucceeds(
+      getDoc(doc(ownerDb(), 'serviceRequests', 'reply-correction-note')),
+    );
+    await assertSucceeds(
+      getDoc(doc(adminDb(), 'serviceRequests', 'reply-correction-note')),
+    );
+    await assertFails(
+      getDoc(doc(strangerDb(), 'serviceRequests', 'reply-correction-note')),
+    );
+    await assertFails(
+      getDoc(doc(guestDb(), 'serviceRequests', 'reply-correction-note')),
+    );
+    await assertFails(sendReply(ownerDb()));
+  });
+  it('denies forged owners, altered proposals, empty replies and missing slots', async () => {
+    await assertFails(sendReply(strangerDb(), { ownerId: 'stranger' }));
+    await assertFails(
+      sendReply(ownerDb(), { proposedData: values({ phone: '01112345678' }) }),
+    );
+    await assertFails(sendReply(ownerDb(), { providerReply: '  \n ' }));
+    await assertFails(
+      sendReply(ownerDb(), { providerReply: 'x'.repeat(1001) }),
+    );
+    await assertFails(sendReply(ownerDb(), {}, false));
+    await assertFails(sendReply(ownerDb(), { adminNote: 'forged note' }));
+  });
+  it('denies replies to ordinary rejections and superseded correction notes', async () => {
+    await seed({
+      'serviceRequests/correction-note': {
+        ...source(),
+        correctionRequested: false,
+      },
+    });
+    await assertFails(sendReply(ownerDb()));
+    await seed({
+      'serviceRequests/correction-note': source(),
+      'serviceRequests/newer': historicalRequest({
+        providerId: 'owned-service',
+        type: 'update',
+        status: 'approved',
+      }),
+      'requestSlots/owned-service': {
+        ...slotData('newer', 'owned-service'),
+        updatedAt: Timestamp.fromMillis(yesterday.toMillis() + 1000),
+      },
+    });
+    await assertFails(sendReply(ownerDb()));
+  });
+});

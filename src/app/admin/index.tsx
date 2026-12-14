@@ -177,6 +177,11 @@ function AdminDashboard() {
                   : 'تعديل خدمة منشورة'}
             </Text>
           </View>
+          {item.request.providerReply ? (
+            <Text style={adminStyles.badge}>
+              رد صاحب الخدمة على طلب التعديل
+            </Text>
+          ) : null}
           {item.request.photoReviewStatus === 'pending' ? (
             <Text style={adminStyles.badge}>
               {item.request.status === 'approved'

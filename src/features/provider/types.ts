@@ -28,6 +28,8 @@ export type ProviderListing = ServiceProvider & {
   editRejectionReason?: string;
   correctionRequested?: boolean;
   correctionValues?: ServiceValues;
+  correctionRequestId?: string;
+  providerReply?: string;
   unpublishReason?: string;
   unpublishedAt?: string;
   updatedAt?: string;
@@ -75,6 +77,9 @@ export type ServiceRequest = {
   type: 'create' | 'update' | 'restore';
   status: 'pending' | 'approved' | 'rejected';
   correctionRequested?: boolean;
+  replyToRequestId?: string;
+  providerReply?: string;
+  adminNote?: string;
   proposedData: ServiceValues;
   photoChange?: PhotoChange;
   photoReviewStatus?: 'pending' | 'approved' | 'rejected';

@@ -266,25 +266,27 @@ function ProfileContent() {
             disabled={saving}
             onPress={confirmSignOut}
           />
-          <View style={styles.deletionSection}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="حذف الحساب"
-              style={styles.deleteButton}
-              onPress={() => router.push('/info/deletion')}
-            >
-              <MaterialCommunityIcons
-                name="trash-can-outline"
-                size={22}
-                color={colors.error}
-                accessibilityElementsHidden
-              />
-              <Text style={styles.deleteText}>حذف الحساب</Text>
-            </Pressable>
-            <Text style={[styles.caption, styles.centered]}>
-              اقرأ تفاصيل حذف حسابك وبياناتك قبل ما تكمّل.
-            </Text>
-          </View>
+          {account?.role !== 'admin' ? (
+            <View style={styles.deletionSection}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="حذف الحساب"
+                style={styles.deleteButton}
+                onPress={() => router.push('/info/deletion')}
+              >
+                <MaterialCommunityIcons
+                  name="trash-can-outline"
+                  size={22}
+                  color={colors.error}
+                  accessibilityElementsHidden
+                />
+                <Text style={styles.deleteText}>حذف الحساب</Text>
+              </Pressable>
+              <Text style={[styles.caption, styles.centered]}>
+                اقرأ تفاصيل حذف حسابك وبياناتك قبل ما تكمّل.
+              </Text>
+            </View>
+          ) : null}
         </KeyboardAvoidingView>
       ) : (
         <View style={styles.content}>

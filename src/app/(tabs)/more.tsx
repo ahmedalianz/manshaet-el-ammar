@@ -213,14 +213,18 @@ export default function MoreScreen() {
               icon="shield-outline"
               onPress={() => router.push('/info/privacy')}
             />
-            <View style={styles.divider} />
-            <AccountMenuRow
-              grouped
-              title="حذف الحساب والبيانات"
-              icon="delete-outline"
-              destructive
-              onPress={() => router.push('/info/deletion')}
-            />
+            {role !== 'admin' ? (
+              <>
+                <View style={styles.divider} />
+                <AccountMenuRow
+                  grouped
+                  title="حذف الحساب والبيانات"
+                  icon="delete-outline"
+                  destructive
+                  onPress={() => router.push('/info/deletion')}
+                />
+              </>
+            ) : null}
           </View>
         </View>
         <View style={styles.menuGroup}>

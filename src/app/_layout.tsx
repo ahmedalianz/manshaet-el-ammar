@@ -34,6 +34,7 @@ import { ProviderStateProvider } from '../features/provider/ProviderContext';
 import { AndroidBackBoundary } from '../features/navigation/AndroidBackBoundary';
 import { AuthProvider } from '../features/auth/AuthProvider';
 import { AppUpdatesWatcher } from '../features/updates/AppUpdatesWatcher';
+import { WhatsNewStories } from '../features/updates/WhatsNewStories';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -138,6 +139,7 @@ function RootContent() {
                         headerTintColor: colors.textPrimary,
                       }}
                     />
+                    <WhatsNewStories ready={!splashVisible} />
                     {splashVisible ? (
                       <View
                         style={[
