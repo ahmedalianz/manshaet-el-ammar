@@ -15,13 +15,18 @@ jest.mock('../src/features/provider/firebaseMapping', () => ({
   mapProvider: (id: string) => ({ id }),
 }));
 jest.mock('@firebase/firestore', () => ({
+  Timestamp: jest.requireActual<typeof import('@firebase/firestore')>(
+    '@firebase/firestore',
+  ).Timestamp,
   collection: (_: unknown, path: string) => ({ path }),
   query: (base: unknown, ...constraints: unknown[]) => ({ base, constraints }),
   where: (...args: unknown[]) => ({ where: args }),
   orderBy: (...args: unknown[]) => ({ order: args }),
   documentId: () => '__name__',
   limit: (size: number) => ({ limit: size }),
-  startAfter: (snapshot: unknown) => ({ startAfter: snapshot }),
+  startAfter: (...values: unknown[]) => ({
+    startAfter: values.length === 1 ? values[0] : values,
+  }),
   getDocsFromServer: (q: unknown) => mockRead(q),
   getCountFromServer: (q: unknown) => mockCount(q),
 }));
@@ -100,4 +105,24 @@ it('loads 64 services across four 20-item pages without duplicate IDs', async ()
   expect(mockRead).toHaveBeenCalledTimes(4);
   expect(ids).toEqual(docs.map((item) => item.id));
   expect(new Set(ids).size).toBe(64);
+});
+
+it('resumes a persisted page with timestamp and ID values without a cursor-document read', async () => {
+  mockRead.mockResolvedValueOnce({ docs: [] });
+  await fetchCategoryProviders(db, 'plumbing', {
+    id: 'last-id',
+    publishedAt: { seconds: 123, nanoseconds: 456 },
+  });
+  expect(mockRead).toHaveBeenCalledTimes(1);
+  expect(mockRead.mock.calls[0][0]).toMatchObject({
+    constraints: [
+      {
+        startAfter: [
+          expect.objectContaining({ seconds: 123, nanoseconds: 456 }),
+          'last-id',
+        ],
+      },
+      { limit: 20 },
+    ],
+  });
 });

@@ -1,5 +1,6 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import React from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import {
   afterEach,
   beforeEach,
@@ -857,7 +858,9 @@ describe('service photos UI & state', () => {
     await fireEvent(detailImage, 'load', {
       source: { width: 600, height: 900 },
     });
-    const photoContainer = screen.getByTestId('service-details-photo-container');
+    const photoContainer = screen.getByTestId(
+      'service-details-photo-container',
+    );
     await fireEvent(photoContainer, 'layout', {
       nativeEvent: { layout: { width: 360 } },
     });
@@ -1262,4 +1265,61 @@ describe('service photos UI & state', () => {
       photoChange: { action: 'replace', candidateId: 'cand-2' },
     });
   });
+});
+
+it('durably saves the uploaded web candidate before an uncertain service commit', async () => {
+  await AsyncStorage.clear();
+  jest.replaceProperty(Platform, 'OS', 'web');
+  const submit = jest.fn(() => new Promise<string>(() => {}));
+  jest
+    .spyOn(ProviderContextModule, 'useProviderState')
+    .mockReturnValue(createProviderStateValue({ submit }));
+  mockLaunchLibrary.mockResolvedValue({
+    canceled: false,
+    assets: [{ uri: 'file:///picker/web.jpg', width: 1600, height: 1200 }],
+  });
+  const context = {
+    resize: jest.fn(),
+    release: jest.fn(),
+    renderAsync: jest.fn(async () => ({
+      width: 1000,
+      height: 750,
+      release: jest.fn(),
+      saveAsync: jest.fn(async () => ({ uri: 'file:///cache/web.jpg' })),
+    })),
+  };
+  mockManipulate.mockReturnValue(context);
+  await render(
+    <FeedbackProvider>
+      <ServiceForm listing={makeListing()} />
+    </FeedbackProvider>,
+  );
+  await fireEvent.changeText(
+    screen.getByDisplayValue('سباك صحي محترف'),
+    'سباك صحي محترف ومعتمد',
+  );
+  await fireEvent.press(
+    screen.getByLabelText('التالي: بيانات التواصل والمكان'),
+  );
+  await fireEvent.press(screen.getByText('اختيار صورة من المعرض'));
+  await fireEvent.press(screen.getByText('مراجعة البيانات'));
+  const checkboxes = screen.getAllByRole('checkbox');
+  await fireEvent.press(checkboxes[checkboxes.length - 1]);
+  await fireEvent.press(screen.getByText('إرسال الطلب للمراجعة'));
+  await waitFor(() => expect(mockXhrInstances).toHaveLength(1));
+  await act(async () => {
+    mockXhrInstances[0].onload?.();
+  });
+  await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+  const raw = await AsyncStorage.getItem('directory.draft.v1.owner-1.p1');
+  expect(JSON.parse(raw!)).toMatchObject({
+    submissionId: 'p-reserved-1',
+    photoDraft: {
+      action: 'replace',
+      candidateId: 'cand-1',
+      submissionId: 'p-reserved-1',
+      uploaded: true,
+    },
+  });
+  expect(raw).not.toContain('file:///cache/web.jpg');
 });

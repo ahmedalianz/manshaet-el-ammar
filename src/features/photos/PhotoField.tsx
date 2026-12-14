@@ -1,3 +1,4 @@
+import { PrivatePhotoPreview } from './PrivatePhotoPreview';
 import { useState } from 'react';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
@@ -54,7 +55,9 @@ export function PhotoField({
           !new File(value.localUri).exists
         ) {
           await onChange({ action: 'keep' });
-          throw new Error('ملف الصورة السابقة مبقاش موجود. اختار الصورة من جديد.');
+          throw new Error(
+            'ملف الصورة السابقة مبقاش موجود. اختار الصورة من جديد.',
+          );
         }
         return;
       }
@@ -103,7 +106,11 @@ export function PhotoField({
             } catch {}
           }
           output = nextOutput;
-          if (Platform.OS === 'web' || new File(output.uri).size <= 300_000)
+          if (
+            (Platform.OS === 'web'
+              ? (await (await fetch(output.uri)).blob()).size
+              : new File(output.uri).size) <= 300_000
+          )
             break;
         } finally {
           rendered?.release?.();
@@ -136,6 +143,11 @@ export function PhotoField({
           } catch {}
         }
       }
+      if (
+        Platform.OS === 'web' &&
+        (await (await fetch(uri)).blob()).size > 500_000
+      )
+        throw new Error('الصورة كبيرة بعد التصغير. جرّب صورة تانية.');
       preparedUri = uri;
       await onChange({ action: 'replace', localUri: uri });
     } catch (cause) {
@@ -205,6 +217,19 @@ export function PhotoField({
         صورة واضحة لواجهة المحل أو مكان تقديم الخدمة بتساعد أهل البلد يعرفوه.
         تقدر تكمّل من غير صورة. تجنّب صور الناس والمعلومات الخاصة.
       </Text>
+      {Platform.OS === 'web' ? (
+        <Text style={[styles.description, { color: colors.textSecondary }]}>
+          لو قفلت الصفحة قبل رفع الصورة، هتحتاج تختارها تاني. بيانات الخدمة
+          بتتفضل محفوظة.
+        </Text>
+      ) : null}
+      {Platform.OS === 'web' &&
+      value.action === 'replace' &&
+      value.uploaded &&
+      value.candidateId &&
+      !value.localUri ? (
+        <PrivatePhotoPreview candidateId={value.candidateId} />
+      ) : null}
       {preview ? (
         <View style={[styles.previewWrap, { borderColor: colors.border }]}>
           <Image

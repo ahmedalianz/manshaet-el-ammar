@@ -138,7 +138,7 @@ describe('provider clipboard notifications', () => {
     );
     expect(launch).not.toHaveBeenCalled();
     expect(Clipboard.setStringAsync).not.toHaveBeenCalled();
-    expect(screen.getByText('رقم الموبايل مش متاح دلوقتي')).toBeTruthy();
+    expect(screen.getByText('رقم التواصل مش متاح دلوقتي')).toBeTruthy();
     launch.mockRestore();
   });
   it('offers a copy fallback for the explicit WhatsApp number', async () => {

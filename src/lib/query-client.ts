@@ -12,3 +12,5 @@ export const queryClient = new QueryClient({
     },
   },
 });
+
+queryClient.setQueryDefaults(['public'], { gcTime: 30 * 60_000 });

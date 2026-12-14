@@ -1,3 +1,9 @@
+import {
+  PUBLIC_LIST_FRESH_MS,
+  PUBLIC_COUNT_FRESH_MS,
+  PUBLIC_CATEGORY_FRESH_MS,
+  trimPublicPages,
+} from '../../lib/publicQueryCache';
 import { usePathname } from 'expo-router';
 import { useLocalDirectory } from '../local/LocalDirectory';
 import { confirmProviderDetails } from './confirmation';
@@ -246,13 +252,13 @@ export function ProviderStateProvider({ children }: { children: ReactNode }) {
         ? 30_000
         : false,
     enabled: Boolean(db),
-    staleTime: 5 * 60_000,
+    staleTime: PUBLIC_LIST_FRESH_MS,
   });
   const publicCount = useQuery({
     queryKey: ['public', 'provider-total'],
     queryFn: () => fetchProviderTotal(db!),
     enabled: Boolean(db),
-    staleTime: 60_000,
+    staleTime: PUBLIC_COUNT_FRESH_MS,
   });
   const categoryQuery = useQuery({
     queryKey: ['public', 'categories'],
@@ -260,7 +266,7 @@ export function ProviderStateProvider({ children }: { children: ReactNode }) {
     refetchInterval: (query) =>
       query.state.data?.some((item) => item.cachedAt) ? 30_000 : false,
     enabled: Boolean(db),
-    staleTime: 30 * 60_000,
+    staleTime: PUBLIC_CATEGORY_FRESH_MS,
   });
   const ownerQuery = useQuery({
     queryKey: ['private', uid, 'providers'],
@@ -355,6 +361,7 @@ export function ProviderStateProvider({ children }: { children: ReactNode }) {
     ]);
   }, [uid, auth.initializing, client]);
   const refresh = async () => {
+    trimPublicPages(client);
     notifyClaimsChanged();
     if (isAdmin && onAdminScreen) {
       await client.invalidateQueries(

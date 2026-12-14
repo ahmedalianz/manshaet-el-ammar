@@ -1,3 +1,4 @@
+import { useWebFormExit } from '../web/useWebFormExit';
 import { pickServiceContact } from './importContact';
 import { File } from 'expo-file-system';
 import Svg, { Path } from 'react-native-svg';
@@ -514,6 +515,7 @@ export function ServiceForm({
       sameNumber,
       photoDraft,
     ) || consent;
+  useWebFormExit((dirty || step === 2 || reviewing) && !completed);
   const disablePrevention = usePreventRemove(
     (dirty || step === 2 || reviewing) && !completed,
     ({ repeat }) => {
@@ -679,6 +681,8 @@ export function ServiceForm({
       const stageReplacementPhoto = async (
         reusableCandidateId?: string,
       ): Promise<string> => {
+        if (Platform.OS === 'web' && reusableCandidateId)
+          return reusableCandidateId;
         if (!activePhoto.localUri || !submissionId.current) {
           setPhotoDraft({ action: 'keep' });
           throw new Error('اختار الصورة تاني قبل الإرسال.');
@@ -809,6 +813,34 @@ export function ServiceForm({
         };
 
       const commitSubmission = async () => {
+        // Autosave is paused during submission. Durably retain the exact uploaded
+        // candidate before sending a request that may succeed without a response.
+        if (Platform.OS === 'web' && userId && submissionId.current) {
+          const change = normalized.photoChange;
+          await saveDraft(
+            userId,
+            draftKey,
+            {
+              values,
+              step,
+              sameNumber,
+              submissionId: submissionId.current,
+              photoDraft:
+                change?.action === 'replace'
+                  ? {
+                      action: 'replace',
+                      candidateId: change.candidateId,
+                      submissionId: submissionId.current,
+                      uploaded: true,
+                    }
+                  : activePhoto,
+              baseRevision:
+                listingRef.current?.updatedAt ?? baseRevision.current,
+              savedAt: new Date().toISOString(),
+            },
+            epoch.current,
+          );
+        }
         if (adminDirect) {
           if (!saveAdminService)
             throw new Error('الخطوة دي متاحة لمشرف الدليل بس.');

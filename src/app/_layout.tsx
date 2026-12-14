@@ -1,3 +1,9 @@
+import {
+  restorePublicQueries,
+  persistPublicQueries,
+  refreshStalePublicQueries,
+} from '../lib/publicQueryCache';
+import { WebAppSupport } from '../features/web/WebAppSupport';
 import { LocalDirectoryProvider } from '../features/local/LocalDirectory';
 import {
   useFonts,
@@ -39,11 +45,24 @@ export default function RootLayout() {
   );
 }
 function RootContent() {
+  const [cacheReady, setCacheReady] = useState(false);
+  useEffect(() => {
+    let active = true;
+    let stop: (() => void) | undefined;
+    void restorePublicQueries(queryClient).then(() => {
+      if (!active) return;
+      stop = persistPublicQueries(queryClient);
+      setCacheReady(true);
+    });
+    return () => {
+      active = false;
+      stop?.();
+    };
+  }, []);
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
       focusManager.setFocused(state === 'active');
-      if (state === 'active')
-        void queryClient.invalidateQueries({ queryKey: ['public'] });
+      if (state === 'active') void refreshStalePublicQueries(queryClient);
     });
     return () => subscription.remove();
   }, []);
@@ -88,7 +107,7 @@ function RootContent() {
   }, [fontsLoaded, splashImageLoaded, ready]);
 
   if (fontError) throw fontError;
-  if (!fontsLoaded || !ready) return null;
+  if (!fontsLoaded || !ready || !cacheReady) return null;
 
   return (
     <NavigationThemeProvider value={navigationTheme}>
@@ -109,6 +128,7 @@ function RootContent() {
                     }
                   />
                   <View style={{ flex: 1, backgroundColor: colors.background }}>
+                    <WebAppSupport />
                     <AndroidBackBoundary />
                     <Stack
                       screenOptions={{

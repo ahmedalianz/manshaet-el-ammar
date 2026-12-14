@@ -88,7 +88,7 @@ describe('Stitch My Services dashboard', () => {
       'كل حالات الطلب (٦)',
       'منشورة (٣)',
       'قيد المراجعة (٢)',
-      'تحتاج تعديل (٢)',
+      'محتاجة تعديل (٢)',
       'غير منشورة (٣)',
     ]) {
       expect(screen.getByRole('button', { name: label })).toBeTruthy();
@@ -132,7 +132,7 @@ describe('Stitch My Services dashboard', () => {
 
   it('keeps rejection reasons and correct published-data explanations', async () => {
     await render(<MyServices />);
-    await chooseFilter('تحتاج تعديل (٢)');
+    await chooseFilter('محتاجة تعديل (٢)');
     expect(screen.getByText('راجع رقم التواصل')).toBeTruthy();
     expect(screen.getByText('وضّح عنوان الخدمة')).toBeTruthy();
     expect(

@@ -5,7 +5,7 @@ import { useFeedback } from '../../components/ui/Feedback';
 import { router } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AccountMenuRow } from '../../features/account/AccountMenuRow';
 import { ProviderAction } from '../../features/provider/ProviderPage';
@@ -97,7 +97,9 @@ export default function MoreScreen() {
                   </View>
                 </View>
                 {account?.email ? (
-                  <Text style={styles.email}>{account.email}</Text>
+                  <Text testID="account-email" style={styles.email}>
+                    {account.email}
+                  </Text>
                 ) : null}
               </View>
             </View>
@@ -344,7 +346,7 @@ const createStyles = (colors: ThemeColors) =>
       ...typography.caption,
       color: colors.textSecondary,
       writingDirection: 'ltr',
-      textAlign: 'left',
+      textAlign: Platform.OS === 'web' ? 'right' : 'left',
     },
     guestCard: {
       padding: spacing.lg,

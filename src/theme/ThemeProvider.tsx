@@ -9,7 +9,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { Appearance, useColorScheme } from 'react-native';
+import { Appearance, Platform, useColorScheme } from 'react-native';
 import { colors as lightColors, darkColors, type ThemeColors } from './colors';
 
 export type ThemePreference = 'system' | 'light' | 'dark';
@@ -81,7 +81,7 @@ export function AppThemeProvider({ children }: { children: ReactNode }) {
     });
   }, []);
   useEffect(() => {
-    if (ready)
+    if (ready && Platform.OS !== 'web')
       Appearance.setColorScheme(preference === 'system' ? 'auto' : preference);
   }, [preference, ready]);
   const resolved = resolveTheme(preference, system);

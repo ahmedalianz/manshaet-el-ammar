@@ -2,7 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Tabs, router } from 'expo-router';
 import { BottomTabBar } from 'expo-router/js-tabs';
 import { MotionPressable as Pressable } from '../../components/ui/Motion';
-import { View, Text, useWindowDimensions } from 'react-native';
+import { View, Text, Platform, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { typography } from '../../theme/typography';
@@ -19,7 +19,14 @@ export default function TabLayout() {
   );
   const insets = useSafeAreaInsets();
   const { fontScale } = useWindowDimensions();
-  const bottomPadding = Math.max(insets.bottom, 12);
+  const bottomPadding = Math.max(
+    insets.bottom,
+    Platform.OS === 'web' ? 24 : 12,
+  );
+  const tabBarHeight =
+    68 +
+    bottomPadding +
+    Math.max(0, fontScale - 1) * typography.caption.lineHeight;
   return (
     <View style={{ flex: 1 }}>
       <Tabs
@@ -46,10 +53,7 @@ export default function TabLayout() {
           tabBarActiveTintColor: colors.primary,
           tabBarInactiveTintColor: colors.muted,
           tabBarStyle: {
-            height:
-              68 +
-              bottomPadding +
-              Math.max(0, fontScale - 1) * typography.caption.lineHeight,
+            height: tabBarHeight,
             paddingTop: 8,
             paddingBottom: bottomPadding,
             backgroundColor: colors.tabBar,
@@ -94,7 +98,10 @@ export default function TabLayout() {
           name="explore"
           options={{
             title: 'الخدمات',
-            tabBarItemStyle: showAddService ? { marginEnd: 36 } : undefined,
+            tabBarItemStyle:
+              showAddService && Platform.OS !== 'web'
+                ? { marginEnd: 36 }
+                : undefined,
             tabBarIcon: ({ focused, color, size }) => (
               <View
                 style={{
@@ -128,7 +135,10 @@ export default function TabLayout() {
           name="my-services"
           options={{
             title: 'خدماتي',
-            tabBarItemStyle: showAddService ? { marginStart: 36 } : undefined,
+            tabBarItemStyle:
+              showAddService && Platform.OS !== 'web'
+                ? { marginStart: 36 }
+                : undefined,
             href: userId ? undefined : null,
             tabBarIcon: ({ focused, color, size }) => (
               <View
@@ -198,7 +208,8 @@ export default function TabLayout() {
           pointerEvents="box-none"
           style={{
             position: 'absolute',
-            bottom: bottomPadding + 12,
+            bottom:
+              Platform.OS === 'web' ? tabBarHeight - 6 : bottomPadding + 12,
             left: '50%',
             marginLeft: -36,
             width: 72,
@@ -234,15 +245,6 @@ export default function TabLayout() {
               importantForAccessibility="no"
             />
           </Pressable>
-          <Text
-            accessible={false}
-            style={[
-              typography.caption,
-              { color: colors.primary, textAlign: 'center', marginTop: 2 },
-            ]}
-          >
-            ضيف خدمة
-          </Text>
         </View>
       ) : null}
     </View>

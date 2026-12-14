@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import { mapPlacePhoto } from '../provider/firebaseMapping';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
@@ -141,8 +142,8 @@ function update(change: Partial<Snapshot>) {
   const saved = JSON.stringify({
     favoriteIds: state.favoriteIds,
     unavailableIds: state.unavailableIds,
-    providers: state.providers,
-    categories: state.categories,
+    providers: Platform.OS === 'web' ? [] : state.providers,
+    categories: Platform.OS === 'web' ? [] : state.categories,
   });
   writes = writes
     .catch(() => {})
@@ -189,8 +190,9 @@ export const localDirectory = {
                   .filter((id: unknown) => typeof id === 'string')
                   .slice(-500)
               : [],
-            providers: prune(providers, favoriteIds),
-            categories,
+            providers:
+              Platform.OS === 'web' ? [] : prune(providers, favoriteIds),
+            categories: Platform.OS === 'web' ? [] : categories,
           };
           if (
             Array.isArray(data.providers) &&

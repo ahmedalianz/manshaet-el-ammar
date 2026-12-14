@@ -63,7 +63,8 @@
     "test": "jest --runInBand",
     "test:rules": "node scripts/test-rules.mjs",
     "test:rules:direct": "node --test --test-concurrency=1 rules-tests/*.test.mjs",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "build:web": "expo export --platform web"
   },
   "private": true
 }

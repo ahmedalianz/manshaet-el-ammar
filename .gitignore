@@ -63,3 +63,6 @@ service-account*.json
 .dev.vars.*
 .wrangler/
 !backend/photo-worker/.dev.vars.example
+
+# Vercel local project metadata
+.vercel/

@@ -8,6 +8,7 @@ import {
   getDocsFromServer,
   getCountFromServer,
   startAfter,
+  Timestamp,
   documentId,
   type QueryDocumentSnapshot,
   limit,
@@ -43,7 +44,10 @@ async function fetchCategoriesFromServer(db: Firestore) {
   return snapshot.docs.map((item) => mapCategory(item.id, item.data()));
 }
 const PROVIDER_PAGE_SIZE = 20;
-export type ProviderCursor = QueryDocumentSnapshot | undefined;
+export type ProviderCursor =
+  | QueryDocumentSnapshot
+  | { id: string; publishedAt: { seconds: number; nanoseconds: number } }
+  | undefined;
 export type ProviderPage = {
   items: ReturnType<typeof mapProvider>[];
   nextCursor: ProviderCursor;
@@ -66,7 +70,19 @@ async function fetchProviderPage(
     getDocsFromServer(
       query(
         providerQuery(db, categoryId),
-        ...(cursor ? [startAfter(cursor)] : []),
+        ...(cursor
+          ? [
+              'publishedAt' in cursor
+                ? startAfter(
+                    new Timestamp(
+                      cursor.publishedAt.seconds,
+                      cursor.publishedAt.nanoseconds,
+                    ),
+                    cursor.id,
+                  )
+                : startAfter(cursor),
+            ]
+          : []),
         limit(size),
       ),
     ),

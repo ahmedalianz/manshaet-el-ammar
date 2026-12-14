@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+import { persistentWebPhotoDraft } from '../web/photoDraftPersistence';
 import { deleteDraftPhoto } from '../photos/draftFiles';
 import { validPhotoDraft } from '../photos/draftValidation';
 import type { PhotoDraft } from '../photos/api';
@@ -136,7 +138,18 @@ export function saveDraft(
   } = draft.values;
   const clean: ServiceDraft = {
     ...(draft.submissionId ? { submissionId: draft.submissionId } : {}),
-    ...(draft.photoDraft ? { photoDraft: draft.photoDraft } : {}),
+    ...((
+      Platform.OS === 'web'
+        ? persistentWebPhotoDraft(draft.photoDraft)
+        : draft.photoDraft
+    )
+      ? {
+          photoDraft:
+            Platform.OS === 'web'
+              ? persistentWebPhotoDraft(draft.photoDraft)
+              : draft.photoDraft,
+        }
+      : {}),
     values: {
       name,
       categoryId,

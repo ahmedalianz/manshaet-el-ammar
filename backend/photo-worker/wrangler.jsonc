@@ -4,7 +4,7 @@
   "triggers": { "crons": ["0 * * * *"] },
   "compatibility_date": "2026-11-17",
   "vars": {
-    "ALLOWED_ORIGINS": "",
+    "ALLOWED_ORIGINS": "https://manshaet-el-ammar.vercel.app",
     "CLOUDINARY_API_KEY": "591681554985658",
     "CLOUDINARY_CLOUD_NAME": "sx5exugy",
     "FIREBASE_CLIENT_EMAIL": "photo-worker@manshyat-amar.iam.gserviceaccount.com",

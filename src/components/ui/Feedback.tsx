@@ -211,7 +211,9 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
             >
               <Text style={styles.toastTitle}>{toast.title}</Text>
               {toast.message ? (
-                <Text style={styles.message}>{toast.message}</Text>
+                <Text selectable={Platform.OS === 'web'} style={styles.message}>
+                  {toast.message}
+                </Text>
               ) : null}
             </View>
             <MotionPressable
@@ -291,6 +293,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
                   {dialog.title}
                 </Text>
                 <Text
+                  selectable={Platform.OS === 'web'}
                   style={[styles.message, draftDialog && styles.centeredCopy]}
                 >
                   {dialog.message}
