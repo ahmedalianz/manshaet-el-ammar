@@ -3,11 +3,14 @@ import type { ImageSourcePropType } from 'react-native';
 // Bundled category illustrations, not photographs of individual providers.
 // Source credits and licenses: assets/images/services/sources.json.
 export const categoryImages: Record<string, ImageSourcePropType | undefined> = {
+  'events-photography': require('../../../../assets/images/services/photography.webp'),
+  'legal-services': require('../../../../assets/images/services/lawyers.webp'),
   restaurants: require('../../../../assets/images/services/resturants.webp'),
   other: require('../../../../assets/images/brand-emblem.png'),
   plumbing: require('../../../../assets/images/services/plumbing.webp'),
   electricity: require('../../../../assets/images/services/electricity.jpg'),
   clinics: require('../../../../assets/images/services/clinics.jpg'),
+  'medical-labs': require('../../../../assets/images/services/labs.webp'),
   pharmacies: require('../../../../assets/images/services/pharmacies.webp'),
   carpentry: require('../../../../assets/images/services/carpentry.jpg'),
   shops: require('../../../../assets/images/services/shops.webp'),

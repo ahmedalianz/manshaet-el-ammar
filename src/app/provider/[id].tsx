@@ -21,6 +21,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  Platform,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -721,9 +722,11 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    backAction: { marginEnd: 'auto' },
+    backAction:
+      Platform.OS === 'web' ? { marginLeft: 'auto' } : { marginEnd: 'auto' },
     headerTitle: {
       position: 'absolute',
+      ...(Platform.OS === 'web' ? { top: 20 } : {}),
       left: 70,
       right: 70,
       alignSelf: 'center',

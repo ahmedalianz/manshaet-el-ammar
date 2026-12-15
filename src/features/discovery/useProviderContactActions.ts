@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Linking, Share } from 'react-native';
+import { Linking, Share, Platform } from 'react-native';
 import {
   isTransientReadError,
   useLocalDirectory,
@@ -7,7 +7,11 @@ import {
 import { providerShareText } from '../local/sharing';
 import * as Clipboard from 'expo-clipboard';
 import { useFeedback } from '../../components/ui/Feedback';
-import { copyProviderNumber, openProviderContact } from './contact';
+import {
+  copyProviderNumber,
+  openProviderContact,
+  providerContactNumber,
+} from './contact';
 import type { ServiceProvider } from './types';
 
 // Each caller supplies a fresh public read; never launch against stale cached data.
@@ -84,6 +88,35 @@ export function useProviderContactActions(
           return;
         }
         const message = providerShareText(current);
+        if (
+          Platform.OS === 'web' &&
+          (action === 'share-native' || action === 'share-copy')
+        ) {
+          feedback.show('مشاركة بيانات الخدمة', message, [
+            { text: 'إغلاق', style: 'cancel' },
+            {
+              text: action === 'share-native' ? 'مشاركة' : 'نسخ البيانات',
+              onPress: () => {
+                if (action === 'share-native')
+                  void Share.share({ message }).catch(() =>
+                    feedback.show('المشاركة مش متاحة', message),
+                  );
+                else
+                  void Clipboard.setStringAsync(message)
+                    .then((ok) =>
+                      feedback.show(
+                        ok ? 'تم النسخ' : 'انسخ البيانات يدويًا',
+                        ok ? '' : message,
+                      ),
+                    )
+                    .catch(() =>
+                      feedback.show('انسخ البيانات يدويًا', message),
+                    );
+              },
+            },
+          ]);
+          return;
+        }
         if (action === 'share-native') {
           await Share.share({ message }).catch(() =>
             feedback.show('مش قادرين نشارك', 'جرّب تاني.'),
@@ -101,7 +134,9 @@ export function useProviderContactActions(
         }
         try {
           await Linking.openURL(
-            `whatsapp://send?text=${encodeURIComponent(message)}`,
+            Platform.OS === 'web'
+              ? `https://wa.me/?text=${encodeURIComponent(message)}`
+              : `whatsapp://send?text=${encodeURIComponent(message)}`,
           );
         } catch {
           feedback.show(
@@ -136,6 +171,33 @@ export function useProviderContactActions(
         action === 'whatsapp' || action === 'copy-whatsapp'
           ? 'whatsapp'
           : 'call';
+      if (
+        Platform.OS === 'web' &&
+        (action === 'copy' || action === 'copy-whatsapp')
+      ) {
+        const number = providerContactNumber(current, method);
+        if (!number) {
+          feedback.show('مش قادرين ننسخ', 'رقم التواصل مش متاح دلوقتي');
+          return;
+        }
+        feedback.show('رقم التواصل', number, [
+          { text: 'إغلاق', style: 'cancel' },
+          {
+            text: 'نسخ الرقم',
+            onPress: () => {
+              void Clipboard.setStringAsync(number)
+                .then((ok) =>
+                  feedback.show(
+                    ok ? 'تم نسخ الرقم' : 'انسخ الرقم يدويًا',
+                    ok ? '' : number,
+                  ),
+                )
+                .catch(() => feedback.show('انسخ الرقم يدويًا', number));
+            },
+          },
+        ]);
+        return;
+      }
       const result =
         action === 'copy' || action === 'copy-whatsapp'
           ? await copyProviderNumber(current, Clipboard, method)

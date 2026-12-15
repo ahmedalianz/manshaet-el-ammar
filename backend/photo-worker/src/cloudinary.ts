@@ -175,21 +175,26 @@ export class Cloudinary {
   async derivatives(
     publicId: string,
     version: string,
+    galleryMode = false,
   ): Promise<{ photo: Photo; assets: Asset[] }> {
     const assets: Asset[] = [];
     try {
-      const thumbnail = await this.fit(publicId, [
+      // Galleries bound fitting requests so a three-photo review fits Workers Free's
+      // external-subrequest budget, including database operations and failure cleanup.
+      const attempts = (options: [string, number][]) =>
+        galleryMode ? [options[0], options[options.length - 1]] : options;
+      const thumbnail = await this.fit(publicId, attempts([
         ['c_fill,w_480,h_360,g_center/f_jpg,q_75', 80_000],
         ['c_fill,w_400,h_300,g_center/f_jpg,q_70', 80_000],
         ['c_fill,w_320,h_240,g_center/f_jpg,q_55', 80_000],
         ['c_fill,w_240,h_180,g_center/f_jpg,q_40', 80_000],
-      ]);
-      const detail = await this.fit(publicId, [
+      ]));
+      const detail = await this.fit(publicId, attempts([
         ['c_limit,w_1280,h_1280/f_jpg,q_82', 300_000],
         ['c_limit,w_1280,h_1280/f_jpg,q_72', 300_000],
         ['c_limit,w_1024,h_1024/f_jpg,q_60', 300_000],
         ['c_limit,w_800,h_800/f_jpg,q_45', 300_000],
-      ]);
+      ]));
       const thumbId = `service-photos/public/${version}/thumbnail`,
         detailId = `service-photos/public/${version}/detail`;
       assets.push({ publicId: thumbId, deliveryType: 'upload' });

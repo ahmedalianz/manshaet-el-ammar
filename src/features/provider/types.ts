@@ -2,6 +2,7 @@ import type { PlacePhoto, ServiceProvider } from '../discovery/types';
 export type PhotoChange = {
   action: 'keep' | 'replace' | 'remove';
   candidateId?: string;
+  photoCount?: number;
   expectedPhotoVersion?: string | null;
 };
 export type ServiceValues = Pick<
@@ -28,6 +29,8 @@ export type ProviderListing = ServiceProvider & {
   editRejectionReason?: string;
   correctionRequested?: boolean;
   correctionValues?: ServiceValues;
+  correctionRequestId?: string;
+  providerReply?: string;
   unpublishReason?: string;
   unpublishedAt?: string;
   updatedAt?: string;
@@ -75,6 +78,9 @@ export type ServiceRequest = {
   type: 'create' | 'update' | 'restore';
   status: 'pending' | 'approved' | 'rejected';
   correctionRequested?: boolean;
+  replyToRequestId?: string;
+  providerReply?: string;
+  adminNote?: string;
   proposedData: ServiceValues;
   photoChange?: PhotoChange;
   photoReviewStatus?: 'pending' | 'approved' | 'rejected';

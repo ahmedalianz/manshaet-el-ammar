@@ -3,7 +3,7 @@ import { ApprovedPhoto } from '../../photos/ApprovedPhoto';
 import { FavoriteButton } from '../../local/FavoriteButton';
 import { MotionPressable as Pressable } from '../../../components/ui/Motion';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import { type ReactNode } from 'react';
 import { categoryImages } from '../data/categoryImages';
 
@@ -578,6 +578,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     homeContact: {
       flex: 0,
+      ...(Platform.OS === 'web' ? { flexBasis: 48, flexShrink: 0 } : {}),
       width: 48,
       height: 48,
       borderRadius: 18,

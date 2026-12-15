@@ -1,10 +1,42 @@
-import { connectAuthEmulator, getAuth, type Auth } from '@firebase/auth';
+import {
+  connectAuthEmulator,
+  getAuth,
+  initializeAuth,
+  indexedDBLocalPersistence,
+  browserLocalPersistence,
+  browserSessionPersistence,
+  inMemoryPersistence,
+  browserPopupRedirectResolver,
+  type Auth,
+} from '@firebase/auth';
 import {
   firebaseApp,
   firebaseEmulatorHost,
   useFirebaseEmulators,
 } from './config';
-export const auth = firebaseApp ? getAuth(firebaseApp) : null;
+function createBrowserAuth(): Auth | null {
+  if (!firebaseApp) return null;
+  try {
+    return initializeAuth(firebaseApp, {
+      persistence: [
+        indexedDBLocalPersistence,
+        browserLocalPersistence,
+        browserSessionPersistence,
+        inMemoryPersistence,
+      ],
+      popupRedirectResolver: browserPopupRedirectResolver,
+    });
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      'code' in error &&
+      error.code === 'auth/already-initialized'
+    )
+      return getAuth(firebaseApp);
+    throw error;
+  }
+}
+export const auth = createBrowserAuth();
 const registry = globalThis as typeof globalThis & {
   __manshaetAuthEmulators?: WeakSet<Auth>;
 };

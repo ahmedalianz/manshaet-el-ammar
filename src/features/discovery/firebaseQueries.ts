@@ -1,5 +1,14 @@
+import {
+  PUBLIC_DETAIL_FRESH_MS,
+  PUBLIC_COUNT_FRESH_MS,
+  trimPublicPages,
+} from '../../lib/publicQueryCache';
 import { useLocalDirectory } from '../local/LocalDirectory';
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import {
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { db } from '../../lib/firebase/firestore';
 import {
   fetchProvider,
@@ -14,7 +23,7 @@ export function usePublicProvider(id: string | undefined) {
     queryKey: ['public', 'provider', id],
     queryFn: () => fetchProvider(db!, id!),
     enabled: Boolean(db && id),
-    staleTime: 0,
+    staleTime: PUBLIC_DETAIL_FRESH_MS,
     refetchInterval: (query) => (query.state.data?.cachedAt ? 30_000 : false),
   });
   const data =
@@ -26,6 +35,7 @@ export function usePublicProvider(id: string | undefined) {
   return { ...result, data, isPending: result.isPending && !cached };
 }
 export function useCategoryProviders(id: string | undefined) {
+  const client = useQueryClient();
   const local = useLocalDirectory();
   const cached = local
     .getCachedProviders()
@@ -48,7 +58,7 @@ export function useCategoryProviders(id: string | undefined) {
     queryKey: ['public', 'category-total', id],
     queryFn: () => fetchProviderTotal(db!, id!),
     enabled: Boolean(db && id),
-    staleTime: 60_000,
+    staleTime: PUBLIC_COUNT_FRESH_MS,
   });
   return {
     ...pages,
@@ -66,6 +76,9 @@ export function useCategoryProviders(id: string | undefined) {
         : undefined,
     total: count.data,
     loadMore: () => pages.fetchNextPage({ cancelRefetch: false }),
-    refetch: () => Promise.all([pages.refetch(), count.refetch()]),
+    refetch: () => {
+      trimPublicPages(client);
+      return Promise.all([pages.refetch(), count.refetch()]);
+    },
   };
 }

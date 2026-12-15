@@ -1,0 +1,329 @@
+{
+  "buildId": "b4537717-3efe-4cea-83dd-39aa025752d1",
+  "runtimeVersion": "34438c59a91643d6161040ca49acef7e05a0a823",
+  "sources": [
+    {
+      "type": "file",
+      "filePath": ".gitignore",
+      "hash": "9e4f6cd41d2fff838caedadcf577defbd4c47acc"
+    },
+    {
+      "type": "file",
+      "filePath": "assets/images/app-icon.png",
+      "hash": "927892abab63e4a30002fcdaffd3bce5eb5f6a8e"
+    },
+    {
+      "type": "file",
+      "filePath": "assets/images/brand-logo.png",
+      "hash": "2489cab934d25af9a9916b833185d88640318952"
+    },
+    {
+      "type": "file",
+      "filePath": "google-services.json",
+      "hash": "c57a085737ac3806c1380e014cd5d9f5977c0fde"
+    },
+    {
+      "type": "file",
+      "filePath": "plugins/withOptionalPortrait.js",
+      "hash": "71e9a79e8a762c643c164f1d02bd4f9049af682c"
+    },
+    {
+      "type": "dir",
+      "filePath": "android"
+    },
+    {
+      "type": "contents",
+      "id": "expoAutolinkingConfig:android",
+      "hash": "35c6bfcf89da06aa39f5a54c1c492f26c77fc3e6"
+    },
+    {
+      "type": "contents",
+      "id": "expoConfig",
+      "contents": "{\"android\":{\"allowBackup\":false,\"blockedPermissions\":[\"android.permission.CALL_PHONE\",\"android.permission.READ_EXTERNAL_STORAGE\",\"android.permission.SYSTEM_ALERT_WINDOW\",\"android.permission.VIBRATE\",\"android.permission.WRITE_CONTACTS\",\"android.permission.WRITE_EXTERNAL_STORAGE\"],\"icon\":\"./assets/images/app-icon.png\",\"package\":\"com.ahmedalianz.manshaetelammar\",\"permissions\":[\"android.permission.READ_CONTACTS\",\"android.permission.WRITE_CONTACTS\"],\"predictiveBackGestureEnabled\":false},\"experiments\":{\"typedRoutes\":true},\"extra\":{\"eas\":{\"projectId\":\"e2f0e241-c1d3-46f8-b356-e1e21ba04740\"},\"forcesRTL\":true,\"router\":{\"asyncRoutes\":{\"web\":true}},\"supportsRTL\":true},\"icon\":\"./assets/images/app-icon.png\",\"ios\":{\"bundleIdentifier\":\"com.ahmedalianz.manshaetelammar\",\"infoPlist\":{\"CFBundleLocalizations\":[\"ar\"],\"ExpoLocalization_forcesRTL\":true},\"supportsTablet\":true},\"name\":\"منشأة العمار\",\"orientation\":\"portrait\",\"owner\":\"ahmedalianz\",\"platforms\":[\"android\",\"ios\",\"web\"],\"plugins\":[\"./plugins/withOptionalPortrait\",\"@react-native-community/datetimepicker\",\"@react-native-google-signin/google-signin\",\"expo-image\",\"expo-router\",\"expo-system-ui\",[\"expo-build-properties\",{\"android\":{\"enableMinifyInReleaseBuilds\":true,\"enableShrinkResourcesInReleaseBuilds\":true}}],[\"expo-contacts\",{\"contactsPermission\":\"اختار جهة اتصال لملء اسم ورقم مقدم الخدمة.\"}],[\"expo-image-picker\",{\"cameraPermission\":false,\"microphonePermission\":false,\"photosPermission\":\"اختار صورة لمكان خدمتك عشان أهل البلد يعرفوه.\"}],[\"expo-localization\",{\"forcesRTL\":true,\"supportedLocales\":{\"android\":[\"ar\"],\"ios\":[\"ar\"]},\"supportsRTL\":true}],[\"expo-splash-screen\",{\"android\":{\"image\":\"./assets/images/brand-logo.png\",\"imageWidth\":180},\"backgroundColor\":\"#FFFFFF\",\"image\":\"./assets/images/brand-logo.png\",\"imageWidth\":240,\"ios\":{\"backgroundColor\":\"#EAF5FA\",\"enableFullScreenImage_legacy\":true,\"image\":\"./assets/images/splash-screen.png\",\"resizeMode\":\"cover\"},\"resizeMode\":\"contain\"}]],\"runtimeVersion\":{\"policy\":\"fingerprint\"},\"scheme\":\"manshaetelammar\",\"sdkVersion\":\"58.0.0\",\"slug\":\"manshaet-el-ammar\",\"updates\":{\"url\":\"https://u.expo.dev/e2f0e241-c1d3-46f8-b356-e1e21ba04740\"},\"userInterfaceStyle\":\"automatic\",\"web\":{\"bundler\":\"metro\",\"favicon\":\"./assets/images/app-icon.png\",\"output\":\"static\"}}",
+      "hash": "3113cbb314b5204cda375f64acdd2055080d5870"
+    },
+    {
+      "type": "contents",
+      "id": "packageJson:scripts",
+      "hash": "5474770e7ddb3f57b4c1d0f8345511e75ad64e87"
+    },
+    {
+      "type": "contents",
+      "id": "rncoreAutolinkingConfig:android",
+      "hash": "3cd033669ef4327249347247bbb251087379b821"
+    },
+    {
+      "type": "package",
+      "name": "@expo/dom-webview",
+      "version": "58.0.2",
+      "filePath": "node_modules/@expo/dom-webview/package.json",
+      "hash": "592df346659d7102a9998e7b5c8508f6dab74bf3"
+    },
+    {
+      "type": "package",
+      "name": "@expo/log-box",
+      "version": "58.0.15",
+      "filePath": "node_modules/@expo/log-box/package.json",
+      "hash": "7a829699d9363b31a6e475706b30fe66b2076279"
+    },
+    {
+      "type": "package",
+      "name": "@react-native-async-storage/async-storage",
+      "version": "2.2.0",
+      "filePath": "node_modules/@react-native-async-storage/async-storage/package.json",
+      "hash": "8a5963dc836c31c08e79caf1faa1b48fdcbc9d64"
+    },
+    {
+      "type": "package",
+      "name": "@react-native-community/datetimepicker",
+      "version": "9.2.1",
+      "filePath": "node_modules/@react-native-community/datetimepicker/package.json",
+      "hash": "849a81822a6326591876f4e96224d8b531c83241"
+    },
+    {
+      "type": "package",
+      "name": "@react-native-google-signin/google-signin",
+      "version": "17.0.0",
+      "filePath": "node_modules/@react-native-google-signin/google-signin/package.json",
+      "hash": "2f3354cace752f4c2b5df1cdbc6ffac4348039d5"
+    },
+    {
+      "type": "package",
+      "name": "@react-native-masked-view/masked-view",
+      "version": "0.3.2",
+      "filePath": "node_modules/@react-native-masked-view/masked-view/package.json",
+      "hash": "ba16984526fb4c6315b1da5b3907fca3eaf9d6ae"
+    },
+    {
+      "type": "package",
+      "name": "expo-asset",
+      "version": "58.0.20",
+      "filePath": "node_modules/expo-asset/package.json",
+      "hash": "b0f751f341969fb99d921d1dba9e49af711007a8"
+    },
+    {
+      "type": "package",
+      "name": "expo-build-properties",
+      "version": "58.0.12",
+      "filePath": "node_modules/expo-build-properties/package.json",
+      "hash": "45f2bee69515f1cf640ea3a1f0915de1099e0a1b"
+    },
+    {
+      "type": "package",
+      "name": "expo-clipboard",
+      "version": "58.0.4",
+      "filePath": "node_modules/expo-clipboard/package.json",
+      "hash": "9bcc52eed5ed5b51baa9794f57ef0d0acefd0d3e"
+    },
+    {
+      "type": "package",
+      "name": "expo-constants",
+      "version": "58.0.15",
+      "filePath": "node_modules/expo-constants/package.json",
+      "hash": "1d1b62a21b1b5f0d317cef6f887ffa671ab2da06"
+    },
+    {
+      "type": "package",
+      "name": "expo-contacts",
+      "version": "58.0.11",
+      "filePath": "node_modules/expo-contacts/package.json",
+      "hash": "c1fe705f2b5054854cb5ed00853325760e435b74"
+    },
+    {
+      "type": "package",
+      "name": "expo-eas-client",
+      "version": "58.0.2",
+      "filePath": "node_modules/expo-eas-client/package.json",
+      "hash": "0a9781e2f05ca950813f070aac5b4bedbac36bb3"
+    },
+    {
+      "type": "package",
+      "name": "expo-file-system",
+      "version": "58.0.14",
+      "filePath": "node_modules/expo-file-system/package.json",
+      "hash": "213465804726e83d95d0ea3078221c164955ed2e"
+    },
+    {
+      "type": "package",
+      "name": "expo-font",
+      "version": "58.0.11",
+      "filePath": "node_modules/expo-font/package.json",
+      "hash": "323576f6a9fff2f2c75bc1643d0e16fcc21a0d9f"
+    },
+    {
+      "type": "package",
+      "name": "expo-image-loader",
+      "version": "58.0.3",
+      "filePath": "node_modules/expo-image-loader/package.json",
+      "hash": "e652c52bf5a13516e4510b9c68760ef36658f664"
+    },
+    {
+      "type": "package",
+      "name": "expo-image-manipulator",
+      "version": "58.0.16",
+      "filePath": "node_modules/expo-image-manipulator/package.json",
+      "hash": "ce3feeb322c84c9a20a4eca52a9af8b2e2a5c7df"
+    },
+    {
+      "type": "package",
+      "name": "expo-image-picker",
+      "version": "58.0.10",
+      "filePath": "node_modules/expo-image-picker/package.json",
+      "hash": "fcb8645fad914b6ca99abadbd0fc76b5c212d0b8"
+    },
+    {
+      "type": "package",
+      "name": "expo-image",
+      "version": "58.0.18",
+      "filePath": "node_modules/expo-image/package.json",
+      "hash": "585bcb4e1e4b1717de084b53861ce610794f1bc3"
+    },
+    {
+      "type": "package",
+      "name": "expo-json-utils",
+      "version": "58.0.1",
+      "filePath": "node_modules/expo-json-utils/package.json",
+      "hash": "daa24420fb192cbf168963610a0755526a1de9cb"
+    },
+    {
+      "type": "package",
+      "name": "expo-keep-awake",
+      "version": "58.0.3",
+      "filePath": "node_modules/expo-keep-awake/package.json",
+      "hash": "f5655fc825abad20baafddc92b34ac0dbf844538"
+    },
+    {
+      "type": "package",
+      "name": "expo-linking",
+      "version": "58.0.16",
+      "filePath": "node_modules/expo-linking/package.json",
+      "hash": "ad6c5fde3e97cf1d2794677bc78abd61c92e5093"
+    },
+    {
+      "type": "package",
+      "name": "expo-localization",
+      "version": "58.0.5",
+      "filePath": "node_modules/expo-localization/package.json",
+      "hash": "6c651a3d7ee3b9eedba745cad26979130b0cf92a"
+    },
+    {
+      "type": "package",
+      "name": "expo-manifests",
+      "version": "58.0.1",
+      "filePath": "node_modules/expo-manifests/package.json",
+      "hash": "c4b677b1cae6221f99c5abc8855c198a708ba95f"
+    },
+    {
+      "type": "package",
+      "name": "expo-modules-core",
+      "version": "58.0.30",
+      "filePath": "node_modules/expo-modules-core/package.json",
+      "hash": "5c3f204421b9110c809f356925abe7a68748f5a0"
+    },
+    {
+      "type": "package",
+      "name": "expo-router",
+      "version": "58.0.30",
+      "filePath": "node_modules/expo-router/package.json",
+      "hash": "4dccd5a7c5940f2654ca81c70863dc02ee878e11"
+    },
+    {
+      "type": "package",
+      "name": "expo-splash-screen",
+      "version": "58.0.13",
+      "filePath": "node_modules/expo-splash-screen/package.json",
+      "hash": "e82aa0792cb2ff056d7603b50fe9f3683862935e"
+    },
+    {
+      "type": "package",
+      "name": "expo-status-bar",
+      "version": "58.0.4",
+      "filePath": "node_modules/expo-status-bar/package.json",
+      "hash": "a38cc2ba1a472786ec55c06d8817def71d54aeb5"
+    },
+    {
+      "type": "package",
+      "name": "expo-structured-headers",
+      "version": "58.0.1",
+      "filePath": "node_modules/expo-structured-headers/package.json",
+      "hash": "2cbf07e4fc95cb1459b8ad6fa75d9b99b77ac219"
+    },
+    {
+      "type": "package",
+      "name": "expo-system-ui",
+      "version": "58.0.7",
+      "filePath": "node_modules/expo-system-ui/package.json",
+      "hash": "b3fbf861f27538535f77d6a6b12bff291062fa86"
+    },
+    {
+      "type": "package",
+      "name": "expo-updates-interface",
+      "version": "58.0.1",
+      "filePath": "node_modules/expo-updates-interface/package.json",
+      "hash": "d94095e0f741e49d5c1a7c15ecc9aa3c0f6c3661"
+    },
+    {
+      "type": "package",
+      "name": "expo-updates",
+      "version": "58.0.22",
+      "filePath": "node_modules/expo-updates/package.json",
+      "hash": "a2d540934e94c49f95f583cefcca849b9565bd16"
+    },
+    {
+      "type": "package",
+      "name": "expo",
+      "version": "58.0.23",
+      "filePath": "node_modules/expo/package.json",
+      "hash": "2e91af526900327b760f02e9d48e39b724351a40"
+    },
+    {
+      "type": "package",
+      "name": "react-native-gesture-handler",
+      "version": "3.4.0",
+      "filePath": "node_modules/react-native-gesture-handler/package.json",
+      "hash": "3e82b1634922900ec53f0ace8e40439d38dc83b2"
+    },
+    {
+      "type": "package",
+      "name": "react-native-reanimated",
+      "version": "4.7.1",
+      "filePath": "node_modules/react-native-reanimated/package.json",
+      "hash": "6699bc04bbc9772c6d34f40ffd8ee3bbbe426a93"
+    },
+    {
+      "type": "package",
+      "name": "react-native-safe-area-context",
+      "version": "5.11.1",
+      "filePath": "node_modules/react-native-safe-area-context/package.json",
+      "hash": "6c05bedb1a8de43ae99ee3b3ec8d756c1d8a943b"
+    },
+    {
+      "type": "package",
+      "name": "react-native-screens",
+      "version": "4.30.1",
+      "filePath": "node_modules/react-native-screens/package.json",
+      "hash": "c08499bd5fce3186fd0044cbf64a5fcedc0a8085"
+    },
+    {
+      "type": "package",
+      "name": "react-native-svg",
+      "version": "15.16.0",
+      "filePath": "node_modules/react-native-svg/package.json",
+      "hash": "cfc51f5633731580cb19384a4e0dfef6483d149f"
+    },
+    {
+      "type": "package",
+      "name": "react-native-worklets",
+      "version": "0.13.0",
+      "filePath": "node_modules/react-native-worklets/package.json",
+      "hash": "3cc06d04f4e8c5ddb71e9909fb90f4f79e4cb6e0"
+    },
+    {
+      "type": "package",
+      "name": "react-native",
+      "version": "0.88.1",
+      "filePath": "node_modules/react-native/package.json",
+      "hash": "3d79b024d068c716345e84d76f6e2801dcaa2bda"
+    }
+  ]
+}

@@ -1,9 +1,15 @@
+import { useWebFormExit } from '../web/useWebFormExit';
 import { pickServiceContact } from './importContact';
 import { File } from 'expo-file-system';
 import Svg, { Path } from 'react-native-svg';
 import { deleteDraftPhoto } from '../photos/draftFiles';
 import { PhotoField } from '../photos/PhotoField';
-import { photoRequest, uploadPhoto, type PhotoDraft } from '../photos/api';
+import {
+  photoRequest,
+  uploadPhoto,
+  photoDraftUris,
+  type PhotoDraft,
+} from '../photos/api';
 import type { Availability } from '../availability/types';
 import { AddServiceArtwork } from './AddServiceArtwork';
 import { ServiceReview } from './ServiceReview';
@@ -328,7 +334,7 @@ export function ServiceForm({
     hadSavedDraft.current = false;
     try {
       if (userId) await discardDraft(userId, draftKey);
-      deleteDraftPhoto(photoDraft.localUri);
+      photoDraftUris(photoDraft).forEach(deleteDraftPhoto);
       if (mounted.current) setDraftStatus('');
     } catch (error) {
       draftCleared.current = false;
@@ -357,7 +363,9 @@ export function ServiceForm({
         Platform.OS !== 'web'
       ) {
         try {
-          if (!new File(restoredPhoto.localUri).exists) {
+          if (
+            photoDraftUris(restoredPhoto).some((uri) => !new File(uri).exists)
+          ) {
             restoredPhoto = { action: 'keep' };
             setDraftStorageError(
               'الصورة اللي كنت مختارها مبقتش موجودة على الجهاز. اختارها تاني لو حابب.',
@@ -514,6 +522,7 @@ export function ServiceForm({
       sameNumber,
       photoDraft,
     ) || consent;
+  useWebFormExit((dirty || step === 2 || reviewing) && !completed);
   const disablePrevention = usePreventRemove(
     (dirty || step === 2 || reviewing) && !completed,
     ({ repeat }) => {
@@ -652,38 +661,46 @@ export function ServiceForm({
         ? normalizeMobile(normalized.whatsapp)
         : undefined;
       submissionId.current ??= allocateSubmissionId?.();
-      if (userId && submissionId.current) {
-        try {
-          await saveDraft(
-            userId,
-            draftKey,
-            {
-              values,
-              step,
-              sameNumber,
-              photoDraft: activePhoto,
-              submissionId: submissionId.current,
-              baseRevision:
-                listingRef.current?.updatedAt ?? baseRevision.current,
-              savedAt: new Date().toISOString(),
-            },
-            epoch.current,
-          );
-          hadSavedDraft.current = true;
-        } catch {
-          throw new Error(
-            'مش قادرين نحفظ محاولة الإرسال على الجهاز. جرّب تاني قبل الإرسال.',
-          );
+      const savePhotoAttempt = async (nextPhoto: PhotoDraft) => {
+        if (userId && submissionId.current) {
+          try {
+            await saveDraft(
+              userId,
+              draftKey,
+              {
+                values,
+                step,
+                sameNumber,
+                photoDraft: nextPhoto,
+                submissionId: submissionId.current,
+                baseRevision:
+                  listingRef.current?.updatedAt ?? baseRevision.current,
+                savedAt: new Date().toISOString(),
+              },
+              epoch.current,
+            );
+            hadSavedDraft.current = true;
+          } catch {
+            throw new Error(
+              'مش قادرين نحفظ محاولة الإرسال على الجهاز. جرّب تاني قبل الإرسال.',
+            );
+          }
         }
-      }
+      };
+      await savePhotoAttempt(activePhoto);
       const stageReplacementPhoto = async (
         reusableCandidateId?: string,
       ): Promise<string> => {
+        if (Platform.OS === 'web' && reusableCandidateId)
+          return reusableCandidateId;
         if (!activePhoto.localUri || !submissionId.current) {
           setPhotoDraft({ action: 'keep' });
           throw new Error('اختار الصورة تاني قبل الإرسال.');
         }
-        if (Platform.OS !== 'web' && !new File(activePhoto.localUri).exists) {
+        if (
+          Platform.OS !== 'web' &&
+          photoDraftUris(activePhoto).some((uri) => !new File(uri).exists)
+        ) {
           setPhotoDraft({ action: 'keep' });
           throw new Error(
             'ملف الصورة مبقاش موجود على الجهاز. اختار الصورة تاني قبل الإرسال.',
@@ -700,6 +717,9 @@ export function ServiceForm({
               serviceId,
               submissionId: submissionId.current,
               expectedPhotoVersion: listing?.placePhoto?.version ?? null,
+              ...(photoDraftUris(activePhoto).length > 1
+                ? { photoCount: photoDraftUris(activePhoto).length }
+                : {}),
             }),
           },
         );
@@ -715,12 +735,23 @@ export function ServiceForm({
         photoAbort.current = controller;
         setPhotoProgress(0);
         try {
-          await uploadPhoto(
+          await savePhotoAttempt({
+            ...activePhoto,
             candidateId,
-            activePhoto.localUri,
-            setPhotoProgress,
-            controller.signal,
-          );
+            submissionId: submissionId.current,
+            uploaded: false,
+            needsCleanup: false,
+          });
+          const uris = photoDraftUris(activePhoto);
+          for (let index = 0; index < uris.length; index++) {
+            await uploadPhoto(
+              candidateId,
+              uris[index],
+              (fraction) => setPhotoProgress((index + fraction) / uris.length),
+              controller.signal,
+              index,
+            );
+          }
           setPhotoDraft((current) => ({
             ...current,
             candidateId,
@@ -794,6 +825,14 @@ export function ServiceForm({
           normalized.photoChange = {
             action: 'replace',
             candidateId,
+            ...((activePhoto.photoCount ?? photoDraftUris(activePhoto).length) >
+            1
+              ? {
+                  photoCount:
+                    activePhoto.photoCount ??
+                    photoDraftUris(activePhoto).length,
+                }
+              : {}),
             ...(adminDirect
               ? { expectedPhotoVersion: listing?.placePhoto?.version ?? null }
               : {}),
@@ -809,6 +848,38 @@ export function ServiceForm({
         };
 
       const commitSubmission = async () => {
+        // Autosave is paused during submission. Durably retain the exact uploaded
+        // candidate before sending a request that may succeed without a response.
+        if (userId && submissionId.current) {
+          const change = normalized.photoChange;
+          await saveDraft(
+            userId,
+            draftKey,
+            {
+              values,
+              step,
+              sameNumber,
+              submissionId: submissionId.current,
+              photoDraft:
+                change?.action === 'replace'
+                  ? {
+                      ...(Platform.OS !== 'web' ? activePhoto : {}),
+                      action: 'replace',
+                      candidateId: change.candidateId,
+                      submissionId: submissionId.current,
+                      uploaded: true,
+                      ...(change.photoCount
+                        ? { photoCount: change.photoCount }
+                        : {}),
+                    }
+                  : activePhoto,
+              baseRevision:
+                listingRef.current?.updatedAt ?? baseRevision.current,
+              savedAt: new Date().toISOString(),
+            },
+            epoch.current,
+          );
+        }
         if (adminDirect) {
           if (!saveAdminService)
             throw new Error('الخطوة دي متاحة لمشرف الدليل بس.');
@@ -850,6 +921,14 @@ export function ServiceForm({
             normalized.photoChange = {
               action: 'replace',
               candidateId: freshCandidateId,
+              ...((activePhoto.photoCount ??
+                photoDraftUris(activePhoto).length) > 1
+                ? {
+                    photoCount:
+                      activePhoto.photoCount ??
+                      photoDraftUris(activePhoto).length,
+                  }
+                : {}),
               ...(adminDirect
                 ? { expectedPhotoVersion: listing?.placePhoto?.version ?? null }
                 : {}),
@@ -927,7 +1006,7 @@ export function ServiceForm({
         { method: 'DELETE' },
       ).catch(() => {});
     }
-    deleteDraftPhoto(photoDraft.localUri);
+    photoDraftUris(photoDraft).forEach(deleteDraftPhoto);
     const nextPhoto: PhotoDraft = { action: 'keep' };
     setPhotoDraft(nextPhoto);
     if (
@@ -1076,12 +1155,20 @@ export function ServiceForm({
             `/v1/photos/candidates/${encodeURIComponent(photoDraft.candidateId)}`,
             { method: 'DELETE' },
           ).catch(() => {});
-        if (photoDraft.localUri && photoDraft.localUri !== next.localUri)
-          deleteDraftPhoto(photoDraft.localUri);
+        photoDraftUris(photoDraft)
+          .filter((uri) => !photoDraftUris(next).includes(uri))
+          .forEach(deleteDraftPhoto);
         submissionId.current ??= allocateSubmissionId?.();
         setPhotoDraft({ ...next, submissionId: submissionId.current });
       }}
       approvedUrl={listing?.placePhoto?.detailUrl}
+      approvedUrls={
+        listing?.placePhoto
+          ? [listing.placePhoto, ...(listing.placePhoto.gallery ?? [])].map(
+              (photo) => photo.detailUrl,
+            )
+          : undefined
+      }
       pendingPhotoReview={
         !adminDirect && listing?.photoReviewStatus === 'pending'
       }

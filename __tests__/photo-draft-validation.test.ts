@@ -30,3 +30,27 @@ describe('photo draft boundary', () => {
     expect(validPhotoDraft(value)).toBe(false),
   );
 });
+
+it('retains three durable image paths and rejects excess, mismatched or unsafe paths', () => {
+  const localUris = Array.from(
+    { length: 3 },
+    (_, index) => `file:///documents/service-photo-drafts/${index}.jpg`,
+  );
+  const draft = {
+    action: 'replace',
+    localUri: localUris[0],
+    localUris,
+    photoCount: 3,
+  };
+  expect(validPhotoDraft(draft)).toBe(true);
+  expect(validPhotoDraft({ ...draft, photoCount: 2 })).toBe(false);
+  expect(
+    validPhotoDraft({ ...draft, localUris: [...localUris, localUris[0]] }),
+  ).toBe(false);
+  expect(
+    validPhotoDraft({
+      ...draft,
+      localUris: [...localUris.slice(0, 2), 'file:///documents/private.jpg'],
+    }),
+  ).toBe(false);
+});

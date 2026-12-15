@@ -133,8 +133,22 @@ function mapPhotoChange(
   const data = record(value);
   if (!['keep', 'replace', 'remove'].includes(String(data.action)))
     throw new Error('طلب تغيير الصورة غير صحيح.');
-  if (data.action === 'replace')
-    return { action: 'replace', candidateId: text(data.candidateId, 128) };
+  if (data.action === 'replace') {
+    if (
+      'photoCount' in data &&
+      (!Number.isInteger(data.photoCount) ||
+        (data.photoCount as number) < 1 ||
+        (data.photoCount as number) > 3)
+    )
+      throw new Error('طلب تغيير الصورة غير صحيح.');
+    return {
+      action: 'replace',
+      candidateId: text(data.candidateId, 128),
+      ...('photoCount' in data
+        ? { photoCount: data.photoCount as number }
+        : {}),
+    };
+  }
   if (data.action === 'remove') {
     if (
       data.expectedPhotoVersion !== null &&
@@ -151,12 +165,17 @@ function mapPhotoChange(
   }
   return { action: 'keep' };
 }
-export function mapPlacePhoto(value: unknown): PlacePhoto | undefined {
-  if (value == null) return undefined;
+function mapPhotoMetadata(value: unknown, allowGallery: boolean): PlacePhoto {
   const data = record(value);
+  const allowed = ['version', 'thumbnailUrl', 'detailUrl', 'width', 'height'];
+  if (allowGallery) allowed.push('gallery');
+  if (Object.keys(data).some((key) => !allowed.includes(key)))
+    throw new Error('بيانات الصورة غير صحيحة.');
+  const version = text(data.version, 128);
   const thumbnailUrl = text(data.thumbnailUrl, 2000),
     detailUrl = text(data.detailUrl, 2000);
   if (
+    !/^[A-Za-z0-9_-]+$/.test(version) ||
     ![thumbnailUrl, detailUrl].every((url) =>
       /^https:\/\/res\.cloudinary\.com\/sx5exugy\//.test(url),
     ) ||
@@ -165,16 +184,30 @@ export function mapPlacePhoto(value: unknown): PlacePhoto | undefined {
     !Number.isFinite(data.width) ||
     !Number.isFinite(data.height) ||
     data.width <= 0 ||
-    data.height <= 0
+    data.width > 1280 ||
+    data.height <= 0 ||
+    data.height > 1280
   )
     throw new Error('بيانات الصورة غير صحيحة.');
+  let gallery: PlacePhoto[] | undefined;
+  if ('gallery' in data) {
+    if (!Array.isArray(data.gallery) || data.gallery.length > 2)
+      throw new Error('بيانات الصورة غير صحيحة.');
+    gallery = Array.from(data.gallery, (photo) =>
+      mapPhotoMetadata(photo, false),
+    );
+  }
   return {
-    version: text(data.version, 200),
+    version,
     thumbnailUrl,
     detailUrl,
     width: data.width,
     height: data.height,
+    ...(gallery ? { gallery } : {}),
   };
+}
+export function mapPlacePhoto(value: unknown): PlacePhoto | undefined {
+  return value == null ? undefined : mapPhotoMetadata(value, true);
 }
 export function mapProvider(id: string, value: unknown): ServiceProvider {
   const data = record(value);
@@ -241,6 +274,13 @@ export function mapRequest(
     type: data.type as ServiceRequest['type'],
     status: data.status as ServiceRequest['status'],
     ...(data.correctionRequested === true ? { correctionRequested: true } : {}),
+    ...(data.replyToRequestId
+      ? { replyToRequestId: text(data.replyToRequestId, 128) }
+      : {}),
+    ...(data.providerReply
+      ? { providerReply: text(data.providerReply, 1000) }
+      : {}),
+    ...(data.adminNote ? { adminNote: text(data.adminNote, 1000) } : {}),
     proposedData: {
       ...fromStoredValues(data.proposedData),
       ...(data.photoChange

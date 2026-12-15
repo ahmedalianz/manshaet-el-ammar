@@ -19,6 +19,8 @@ export type ServiceCategory = {
 export type ProviderStatus = 'approved' | 'pending' | 'rejected';
 
 export type PlacePhoto = {
+  /** Additional approved photos; the primary photo remains the cover (maximum two extras). */
+  gallery?: PlacePhoto[];
   version: string;
   thumbnailUrl: string;
   detailUrl: string;

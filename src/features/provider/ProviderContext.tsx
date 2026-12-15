@@ -1,3 +1,9 @@
+import {
+  PUBLIC_LIST_FRESH_MS,
+  PUBLIC_COUNT_FRESH_MS,
+  PUBLIC_CATEGORY_FRESH_MS,
+  trimPublicPages,
+} from '../../lib/publicQueryCache';
 import { usePathname } from 'expo-router';
 import { useLocalDirectory } from '../local/LocalDirectory';
 import { confirmProviderDetails } from './confirmation';
@@ -26,6 +32,7 @@ import {
   fetchMyProviders,
   fetchMyRequests,
   submitRequest,
+  replyToCorrection,
   updateProfile,
   fetchProfile,
 } from './firebaseRepository';
@@ -111,6 +118,7 @@ type State = {
     target: { requestId: string } | { providerId: string },
     comment: string,
   ) => Promise<void>;
+  replyToAdmin: (requestId: string, comment: string) => Promise<void>;
   submitClaim?: (input: {
     providerId: string;
     claimantName: string;
@@ -158,14 +166,22 @@ export function ownerListings(
     const pending = history.find((item) => item.status === 'pending');
     const correction =
       latest?.status === 'rejected' && latest.correctionRequested && !pending
-        ? { correctionRequested: true, correctionValues: latest.proposedData }
+        ? {
+            correctionRequested: true,
+            correctionValues: latest.proposedData,
+            correctionRequestId: latest.id,
+          }
         : {};
+    const reply = latest?.providerReply
+      ? { providerReply: latest.providerReply }
+      : {};
     if (published?.publicationStatus === 'unpublished')
       return [
         {
           ...published,
           ...photoReview,
           ...correction,
+          ...reply,
           ...(latest?.type === 'restore' ? latest.proposedData : {}),
           status: pending
             ? 'pending'
@@ -184,6 +200,7 @@ export function ownerListings(
           ...published,
           ...photoReview,
           ...correction,
+          ...reply,
           pendingChanges: pending?.proposedData,
           editRejectionReason:
             latest?.status === 'rejected' && latest.type === 'update'
@@ -198,6 +215,7 @@ export function ownerListings(
         ...latest.proposedData,
         ...photoReview,
         ...correction,
+        ...reply,
         id,
         ownerId: latest.ownerId,
         status: latest.status === 'approved' ? 'approved' : latest.status,
@@ -246,13 +264,13 @@ export function ProviderStateProvider({ children }: { children: ReactNode }) {
         ? 30_000
         : false,
     enabled: Boolean(db),
-    staleTime: 5 * 60_000,
+    staleTime: PUBLIC_LIST_FRESH_MS,
   });
   const publicCount = useQuery({
     queryKey: ['public', 'provider-total'],
     queryFn: () => fetchProviderTotal(db!),
     enabled: Boolean(db),
-    staleTime: 60_000,
+    staleTime: PUBLIC_COUNT_FRESH_MS,
   });
   const categoryQuery = useQuery({
     queryKey: ['public', 'categories'],
@@ -260,7 +278,7 @@ export function ProviderStateProvider({ children }: { children: ReactNode }) {
     refetchInterval: (query) =>
       query.state.data?.some((item) => item.cachedAt) ? 30_000 : false,
     enabled: Boolean(db),
-    staleTime: 30 * 60_000,
+    staleTime: PUBLIC_CATEGORY_FRESH_MS,
   });
   const ownerQuery = useQuery({
     queryKey: ['private', uid, 'providers'],
@@ -355,6 +373,7 @@ export function ProviderStateProvider({ children }: { children: ReactNode }) {
     ]);
   }, [uid, auth.initializing, client]);
   const refresh = async () => {
+    trimPublicPages(client);
     notifyClaimsChanged();
     if (isAdmin && onAdminScreen) {
       await client.invalidateQueries(
@@ -559,6 +578,22 @@ export function ProviderStateProvider({ children }: { children: ReactNode }) {
                   comment,
                 ),
           ),
+        replyToAdmin: async (requestId, comment) => {
+          try {
+            const session = requireSession();
+            await replyToCorrection(
+              session.database,
+              session.uid,
+              requestId,
+              comment,
+            );
+            await client.invalidateQueries({
+              queryKey: ['private', session.uid],
+            });
+          } catch (error) {
+            throw new Error(firebaseMessage(error));
+          }
+        },
         rejectRequest: (id, reason) =>
           moderate((db, uid) => reviewRequest(db, uid, id, 'rejected', reason)),
         submitClaim: async (input) => {

@@ -82,7 +82,8 @@ service cloud.firestore {
     function validPhotoChange(data, requestId) {
       return !data.keys().hasAny(['photoChange','photoReviewStatus'])
         || (data.photoReviewStatus == 'pending' && data.photoChange is map
-          && data.photoChange.keys().hasOnly(['action','candidateId','expectedPhotoVersion'])
+          && data.photoChange.keys().hasOnly(['action','candidateId','expectedPhotoVersion','photoCount'])
+          && (!('photoCount' in data.photoChange) || (data.photoChange.action == 'replace' && data.photoChange.photoCount is int && data.photoChange.photoCount >= 1 && data.photoChange.photoCount <= 3))
           && ((data.photoChange.action == 'remove' && !('candidateId' in data.photoChange)
               && ('expectedPhotoVersion' in data.photoChange)
               && (data.photoChange.expectedPhotoVersion == null || documentId(data.photoChange.expectedPhotoVersion)))
@@ -90,6 +91,7 @@ service cloud.firestore {
               && get(/databases/$(database)/documents/servicePhotos/$(data.photoChange.candidateId)).data.ownerId == request.auth.uid
               && get(/databases/$(database)/documents/servicePhotos/$(data.photoChange.candidateId)).data.serviceId == data.providerId
               && get(/databases/$(database)/documents/servicePhotos/$(data.photoChange.candidateId)).data.submissionId == requestId
+              && data.photoChange.get('photoCount',1) == get(/databases/$(database)/documents/servicePhotos/$(data.photoChange.candidateId)).data.get('photoCount',1)
               && get(/databases/$(database)/documents/servicePhotos/$(data.photoChange.candidateId)).data.status == 'uploaded')));
     }
     function validRequest(data, requestId) {
@@ -109,6 +111,27 @@ service cloud.firestore {
         && slot.requestId == requestId
         && slot.updatedAt == request.time
         && (!exists(slotPath) || get(slotPath).data.requestId != requestId);
+    }
+    // Private correction replies copy the original proposal exactly; no public data edits.
+    function validCorrectionReply(data, requestId) {
+      let source = get(/databases/$(database)/documents/serviceRequests/$(data.replyToRequestId)).data;
+      let slotPath = /databases/$(database)/documents/requestSlots/$(data.providerId);
+      let slot = getAfter(slotPath).data;
+      return data.keys().hasAll(['ownerId','providerId','type','status','proposedData','createdAt','updatedAt','consent','consentedAt','replyToRequestId','providerReply','adminNote'])
+        && data.keys().hasOnly(['ownerId','providerId','type','status','proposedData','createdAt','updatedAt','consent','consentedAt','replyToRequestId','providerReply','adminNote'])
+        && owned(data.ownerId) && documentId(data.providerId) && documentId(data.replyToRequestId)
+        && requestId == 'reply-' + data.replyToRequestId
+        && source.ownerId == request.auth.uid && source.status == 'rejected' && source.correctionRequested == true
+        && data.providerId == source.providerId && data.type == source.type
+        && data.proposedData == source.proposedData && data.adminNote == source.rejectionReason
+        && text(data.providerReply,1000)
+        && data.status == 'pending' && data.consent == true
+        && data.createdAt == request.time && data.updatedAt == request.time && data.consentedAt == request.time
+        && slot.ownerId == request.auth.uid && slot.providerId == data.providerId
+        && slot.requestId == requestId && slot.updatedAt == request.time
+        && (!exists(slotPath) || get(slotPath).data.requestId == data.replyToRequestId
+          || source.createdAt >= get(slotPath).data.updatedAt)
+        && validRequestTarget(data);
     }
     function validRequestTarget(data) {
       let providerPath = /databases/$(database)/documents/providers/$(data.providerId);
@@ -191,15 +214,21 @@ service cloud.firestore {
         && data.get('serviceMode',null) == published.get('serviceMode',null)
         && data.get('placePhoto',null) == published.get('placePhoto',null);
     }
-    function validApprovedPhoto(photo) {
-      return photo == null || (photo is map
+    function validPhotoMetadata(photo, allowGallery) {
+      return photo is map
         && photo.keys().hasAll(['version','thumbnailUrl','detailUrl','width','height'])
-        && photo.keys().hasOnly(['version','thumbnailUrl','detailUrl','width','height'])
+        && photo.keys().hasOnly(allowGallery ? ['version','thumbnailUrl','detailUrl','width','height','gallery'] : ['version','thumbnailUrl','detailUrl','width','height'])
         && documentId(photo.version)
         && text(photo.thumbnailUrl,2000) && photo.thumbnailUrl.matches('https://res[.]cloudinary[.]com/sx5exugy/.*')
         && text(photo.detailUrl,2000) && photo.detailUrl.matches('https://res[.]cloudinary[.]com/sx5exugy/.*')
         && photo.width is number && photo.width > 0 && photo.width <= 1280
-        && photo.height is number && photo.height > 0 && photo.height <= 1280);
+        && photo.height is number && photo.height > 0 && photo.height <= 1280;
+    }
+    function validApprovedPhoto(photo) {
+      return photo == null || (validPhotoMetadata(photo, true)
+        && (!('gallery' in photo) || (photo.gallery is list && photo.gallery.size() <= 2
+          && (photo.gallery.size() < 1 || validPhotoMetadata(photo.gallery[0], false))
+          && (photo.gallery.size() < 2 || validPhotoMetadata(photo.gallery[1], false)))));
     }
     function validProviderPhotoWrite(providerId, data, previous) {
       return !('placePhoto' in data)
@@ -268,8 +297,10 @@ service cloud.firestore {
         && (!exists(/databases/$(database)/documents/serviceRequests/$(requestId))
           || owned(resource.data.ownerId)));
       allow list: if admin() || owned(resource.data.ownerId);
-      allow create: if noLegacyArea(request.resource.data) && (admin() || (validRequest(request.resource.data, requestId)
-        && validRequestTarget(request.resource.data)));
+      allow create: if noLegacyArea(request.resource.data) && (admin() ||
+        (('replyToRequestId' in request.resource.data)
+          ? validCorrectionReply(request.resource.data, requestId)
+          : (validRequest(request.resource.data, requestId) && validRequestTarget(request.resource.data))));
       allow update: if admin() && noLegacyArea(request.resource.data)
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['photoChange', 'photoReviewStatus', 'photoReviewReason', 'photoReviewedBy', 'photoReviewedAt', 'approvedPlacePhoto']);
       allow delete: if admin();
