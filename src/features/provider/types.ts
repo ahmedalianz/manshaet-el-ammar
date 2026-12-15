@@ -2,6 +2,7 @@ import type { PlacePhoto, ServiceProvider } from '../discovery/types';
 export type PhotoChange = {
   action: 'keep' | 'replace' | 'remove';
   candidateId?: string;
+  photoCount?: number;
   expectedPhotoVersion?: string | null;
 };
 export type ServiceValues = Pick<

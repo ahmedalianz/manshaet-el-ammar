@@ -4,7 +4,13 @@ import { Image } from 'expo-image';
 import { auth } from '../../lib/firebase/auth';
 import { getPhotoApiUrl } from './api';
 
-export function PrivatePhotoPreview({ candidateId }: { candidateId: string }) {
+export function PrivatePhotoPreview({
+  candidateId,
+  photoIndex = 0,
+}: {
+  candidateId: string;
+  photoIndex?: number;
+}) {
   const [token, setToken] = useState<string>();
   const apiUrl = getPhotoApiUrl();
   useEffect(() => {
@@ -31,7 +37,7 @@ export function PrivatePhotoPreview({ candidateId }: { candidateId: string }) {
   return (
     <Image
       source={{
-        uri: `${apiUrl}/v1/photos/candidates/${encodeURIComponent(candidateId)}/preview`,
+        uri: `${apiUrl}/v1/photos/candidates/${encodeURIComponent(candidateId)}/preview${photoIndex ? `?index=${photoIndex}` : ''}`,
         headers: { Authorization: `Bearer ${token}` },
       }}
       cachePolicy="none"

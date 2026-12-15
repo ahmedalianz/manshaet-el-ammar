@@ -26,5 +26,36 @@ export function validPhotoDraft(value: unknown): value is PhotoDraft {
       /\.\.|%2e/i.test(draft.localUri))
   )
     return false;
+  if (
+    draft.photoCount !== undefined &&
+    (!Number.isInteger(draft.photoCount) ||
+      Number(draft.photoCount) < 1 ||
+      Number(draft.photoCount) > 3)
+  )
+    return false;
+  if (draft.localUris !== undefined) {
+    if (
+      draft.action !== 'replace' ||
+      !Array.isArray(draft.localUris) ||
+      draft.localUris.length < 1 ||
+      draft.localUris.length > 3 ||
+      new Set(draft.localUris).size !== draft.localUris.length ||
+      draft.localUri !== draft.localUris[0] ||
+      (draft.photoCount !== undefined &&
+        draft.photoCount !== draft.localUris.length)
+    )
+      return false;
+    if (
+      !draft.localUris.every(
+        (uri) =>
+          typeof uri === 'string' &&
+          uri.startsWith('file://') &&
+          uri.includes('/service-photo-drafts/') &&
+          !/\.\.|%2e/i.test(uri),
+      )
+    )
+      return false;
+  } else if (draft.photoCount !== undefined && draft.photoCount !== 1)
+    return false;
   return draft.action !== 'replace' || typeof draft.localUri === 'string';
 }

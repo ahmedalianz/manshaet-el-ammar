@@ -3,6 +3,7 @@ import { persistentWebPhotoDraft } from '../web/photoDraftPersistence';
 import { deleteDraftPhoto } from '../photos/draftFiles';
 import { validPhotoDraft } from '../photos/draftValidation';
 import type { PhotoDraft } from '../photos/api';
+import { photoDraftUris } from '../photos/draftPhotos';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { ServiceValues } from '../provider/types';
 export type ServiceDraft = {
@@ -174,7 +175,7 @@ export function saveDraft(
         const prefix = `${PREFIX}${encodeURIComponent(uid)}.`;
         const previous = await AsyncStorage.getItem(targetKey);
         await AsyncStorage.setItem(targetKey, JSON.stringify(clean));
-        removePhotoFile(previous, clean.photoDraft?.localUri);
+        removePhotoFile(previous, photoDraftUris(clean.photoDraft));
         const otherKeys = (await AsyncStorage.getAllKeys()).filter(
           (candidate) =>
             candidate.startsWith(prefix) && candidate !== targetKey,
@@ -183,7 +184,7 @@ export function saveDraft(
           for (const otherKey of otherKeys) {
             removePhotoFile(
               await AsyncStorage.getItem(otherKey),
-              clean.photoDraft?.localUri,
+              photoDraftUris(clean.photoDraft),
             );
           }
           await AsyncStorage.multiRemove(otherKeys);
@@ -192,11 +193,15 @@ export function saveDraft(
     });
   return queue;
 }
-function removePhotoFile(raw: string | null, keepUri?: string) {
+function removePhotoFile(raw: string | null, keepUris: string[] = []) {
   if (!raw) return;
   try {
-    const uri = JSON.parse(raw)?.photoDraft?.localUri;
-    if (typeof uri === 'string' && uri !== keepUri) deleteDraftPhoto(uri);
+    const photo = JSON.parse(raw)?.photoDraft;
+    const uris = photo?.localUris ?? (photo?.localUri ? [photo.localUri] : []);
+    if (Array.isArray(uris))
+      for (const uri of uris)
+        if (typeof uri === 'string' && !keepUris.includes(uri))
+          deleteDraftPhoto(uri);
   } catch {}
 }
 export function discardDraft(uid: string, key: string) {

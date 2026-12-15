@@ -115,6 +115,24 @@ describe('approved place photo mapping', () => {
     ).toThrow();
     expect(() => mapPlacePhoto({ ...photo, width: -1 })).toThrow();
   });
+  it('preserves up to two extras and rejects nested or malformed galleries', () => {
+    const gallery = [photo, photo];
+    expect(mapPlacePhoto({ ...photo, gallery })).toEqual({ ...photo, gallery });
+    for (const invalid of [
+      [...gallery, photo],
+      [{ ...photo, gallery: [] }],
+      [null],
+      'invalid',
+    ])
+      expect(() => mapPlacePhoto({ ...photo, gallery: invalid })).toThrow();
+    for (const invalid of [
+      { version: '../bad' },
+      { width: 1281 },
+      { height: Infinity },
+      { extra: true },
+    ])
+      expect(() => mapPlacePhoto({ ...photo, ...invalid })).toThrow();
+  });
   it('does not leak proposed photo changes into the public service values', () => {
     expect(
       toStoredValues({
@@ -123,6 +141,30 @@ describe('approved place photo mapping', () => {
       }),
     ).not.toHaveProperty('photoChange');
   });
+});
+
+it('preserves the submitted photo count and rejects invalid counts', () => {
+  const stored = {
+    ownerId: 'owner',
+    providerId: 'p',
+    type: 'update',
+    status: 'pending',
+    proposedData: toStoredValues(values),
+    createdAt: timestamp,
+    photoReviewStatus: 'pending',
+    photoChange: { action: 'replace', candidateId: 'candidate', photoCount: 3 },
+  };
+  expect(mapRequest('r', stored, 'owner').photoChange).toEqual(
+    stored.photoChange,
+  );
+  for (const photoCount of [0, 4, 5, 1.5, '3', null])
+    expect(() =>
+      mapRequest(
+        'r',
+        { ...stored, photoChange: { ...stored.photoChange, photoCount } },
+        'owner',
+      ),
+    ).toThrow();
 });
 
 it('requires the expected image version for photo removal and preserves it', () => {

@@ -1292,6 +1292,23 @@ describe('photo request ownership binding', () => {
       );
     }
   });
+  it('binds the requested photo count to the complete uploaded candidate', async () => {
+    await seed({ 'servicePhotos/candidate1': candidate({ photoCount: 3 }) });
+    await assertFails(writeSubmission(ownerDb(), 'photo-request', replacement));
+    for (const photoCount of [0, 4, 5, 1.5, '3'])
+      await assertFails(
+        writeSubmission(ownerDb(), 'photo-request', {
+          ...replacement,
+          photoChange: { ...replacement.photoChange, photoCount },
+        }),
+      );
+    await assertSucceeds(
+      writeSubmission(ownerDb(), 'photo-request', {
+        ...replacement,
+        photoChange: { ...replacement.photoChange, photoCount: 3 },
+      }),
+    );
+  });
   it('requires explicit expectedPhotoVersion on a removal request', async () => {
     const base = {
       providerId: 'owned-service',
@@ -1523,6 +1540,44 @@ describe('photo provenance and server-managed field protection', () => {
         updatedAt: serverTimestamp(),
       }),
     );
+  });
+
+  it('preserves a valid three-photo gallery but rejects malformed extras even from approved requests', async () => {
+    const variants = [
+      {
+        ...approvedPhoto,
+        gallery: [approvedPhoto, approvedPhoto],
+      },
+      { ...approvedPhoto, gallery: Array(3).fill(approvedPhoto) },
+      { ...approvedPhoto, gallery: [{ ...approvedPhoto, gallery: [] }] },
+      { ...approvedPhoto, gallery: [{ ...approvedPhoto, width: 1281 }] },
+      {
+        ...approvedPhoto,
+        gallery: [{ ...approvedPhoto, detailUrl: 'https://evil.example/img' }],
+      },
+    ];
+    for (const [index, placePhoto] of variants.entries()) {
+      const providerId = `gallery-${index}`;
+      const requestId = `gallery-request-${index}`;
+      await seed({
+        [`serviceRequests/${requestId}`]: {
+          ...requestData({ providerId }),
+          approvedPlacePhoto: placePhoto,
+        },
+        [`requestSlots/${providerId}`]: {
+          ...slotData(requestId, providerId),
+          updatedAt: yesterday,
+        },
+      });
+      const write = setDoc(doc(adminDb(), `providers/${providerId}`), {
+        ...values(),
+        ownerId: 'owner',
+        publishedAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+        placePhoto,
+      });
+      await (index === 0 ? assertSucceeds(write) : assertFails(write));
+    }
   });
 
   it('prevents admin client updates from mutating server-managed photo review fields on serviceRequests', async () => {

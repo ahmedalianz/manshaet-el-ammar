@@ -28,7 +28,19 @@ export function AdminPhotoReview({
 }) {
   const styles = useProviderStyles();
   const feedback = useFeedback();
-  const [token, setToken] = useState<string>();
+  const previewKey = `${request.id}:${request.photoChange?.candidateId ?? ''}`;
+  const [previewState, setPreviewState] = useState<{
+    key: string;
+    token?: string;
+    viewed: number[];
+  }>({ key: previewKey, viewed: [] });
+  const token =
+    previewState.key === previewKey ? previewState.token : undefined;
+  const viewedPhotos =
+    previewState.key === previewKey ? previewState.viewed : [];
+  const setToken = (value?: string) =>
+    setPreviewState({ key: previewKey, token: value, viewed: [] });
+  const photoCount = request.photoChange?.photoCount ?? 1;
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
   const [savedDecision, setSavedDecision] = useState<'approved' | 'rejected'>();
@@ -41,6 +53,15 @@ export function AdminPhotoReview({
     return null;
   const review = async (decision: 'approved' | 'rejected') => {
     if (inFlight.current || !base) return;
+    if (
+      !savedDecision &&
+      decision === 'approved' &&
+      request.photoChange?.action === 'replace' &&
+      (!token || viewedPhotos.length < photoCount)
+    ) {
+      setError('اعرض كل الصور قبل اعتمادها.');
+      return;
+    }
     if (!savedDecision && decision === 'rejected' && !reason.trim()) {
       setError('اكتب سبب رفض الصورة.');
       return;
@@ -97,7 +118,9 @@ export function AdminPhotoReview({
       </Text>
       <Text style={styles.body}>
         {request.photoChange.action === 'remove'
-          ? 'صاحب الخدمة طالب إزالة الصورة المنشورة.'
+          ? (currentPhoto?.gallery?.length ?? 0) > 0
+            ? 'صاحب الخدمة طالب إزالة كل الصور المنشورة.'
+            : 'صاحب الخدمة طالب إزالة الصورة المنشورة.'
           : 'صورة جديدة قيد المراجعة. راجع إنها للمكان الفعلي ومفيهاش بيانات خاصة.'}
       </Text>
       {(request.photoChange.action === 'remove' ||
@@ -116,6 +139,16 @@ export function AdminPhotoReview({
                 : 'الصورة المنشورة حاليًا'
             }
           />
+          {currentPhoto.gallery?.map((photo, index) => (
+            <Image
+              key={photo.version}
+              source={{ uri: photo.detailUrl }}
+              cachePolicy="memory-disk"
+              contentFit="contain"
+              style={{ width: '100%', height: 140, borderRadius: 12 }}
+              accessibilityLabel={`الصورة المنشورة ${index + 2}`}
+            />
+          ))}
         </View>
       ) : null}
       {busy ? <LoadingState compact label={phase} /> : null}
@@ -131,22 +164,53 @@ export function AdminPhotoReview({
           {request.photoChange.action === 'replace' && base ? (
             <>
               {token ? (
-                <Image
-                  source={{
-                    uri: `${base}/v1/photos/candidates/${encodeURIComponent(request.photoChange.candidateId!)}/preview`,
-                    headers: { Authorization: `Bearer ${token}` },
-                  }}
-                  style={{ height: 200, width: '100%', borderRadius: 16 }}
-                  contentFit="contain"
-                  cachePolicy="none"
-                  onError={() => {
-                    setToken(undefined);
-                    setError(
-                      'مش قادرين نعرض الصورة الخاصة. حدّث الطلب وجرّب تاني.',
-                    );
-                  }}
-                  accessibilityLabel="الصورة المقترحة للمراجعة"
-                />
+                <View style={{ gap: 8 }}>
+                  {Array.from({ length: photoCount }, (_, index) => (
+                    <View key={index} style={{ gap: 4 }}>
+                      {photoCount > 1 ? (
+                        <Text style={styles.label}>
+                          {index === 0
+                            ? 'صورة الغلاف'
+                            : `الصورة ${index + 1} من ${photoCount}`}
+                        </Text>
+                      ) : null}
+                      <Image
+                        source={{
+                          uri: `${base}/v1/photos/candidates/${encodeURIComponent(request.photoChange!.candidateId!)}/preview${index ? `?index=${index}` : ''}`,
+                          headers: { Authorization: `Bearer ${token}` },
+                        }}
+                        style={{ height: 200, width: '100%', borderRadius: 16 }}
+                        contentFit="contain"
+                        cachePolicy="none"
+                        onLoad={() =>
+                          setPreviewState((current) =>
+                            current.key === previewKey &&
+                            current.token === token
+                              ? {
+                                  ...current,
+                                  viewed: current.viewed.includes(index)
+                                    ? current.viewed
+                                    : [...current.viewed, index],
+                                }
+                              : current,
+                          )
+                        }
+                        onError={() => {
+                          setToken(undefined);
+
+                          setError(
+                            'مش قادرين نعرض الصورة الخاصة. حدّث الطلب وجرّب تاني.',
+                          );
+                        }}
+                        accessibilityLabel={
+                          index === 0
+                            ? 'الصورة المقترحة للمراجعة'
+                            : `الصورة المقترحة للمراجعة ${index + 1}`
+                        }
+                      />
+                    </View>
+                  ))}
+                </View>
               ) : (
                 <ProviderAction
                   title="عرض الصورة الخاصة"
@@ -174,7 +238,8 @@ export function AdminPhotoReview({
             disabled={
               busy ||
               !base ||
-              (request.photoChange.action === 'replace' && !token)
+              (request.photoChange.action === 'replace' &&
+                (!token || viewedPhotos.length < photoCount))
             }
             onPress={() => void review('approved')}
           />

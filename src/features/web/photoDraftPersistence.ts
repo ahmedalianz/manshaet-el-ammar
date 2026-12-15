@@ -16,6 +16,7 @@ export function persistentWebPhotoDraft(
       uploaded: true,
       candidateId: photo.candidateId,
       submissionId: photo.submissionId,
+      ...(photo.photoCount ? { photoCount: photo.photoCount } : {}),
     };
   return photo?.action === 'remove' || photo?.action === 'keep'
     ? { action: photo.action }

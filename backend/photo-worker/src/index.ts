@@ -18,10 +18,38 @@ const candidatePath = (candidateId: string) =>
   `servicePhotos/${id(candidateId)}`;
 const queuePath = (asset: Asset) =>
   `photoCleanupJobs/${asset.publicId.replaceAll('/', '_')}_${asset.deliveryType}`;
-const sourceAsset = (candidate: Doc): Asset => ({
-  publicId: candidate.publicId,
-  deliveryType: 'authenticated',
-});
+// Extra images share the candidate's ownership, review, and optimistic version anchor.
+function photoCount(candidate: Doc): number {
+  const count = candidate.photoCount ?? 1;
+  if (!Number.isInteger(count) || count < 1 || count > 3)
+    throw new HttpError(409, 'Invalid candidate photo count');
+  return count;
+}
+const indexedId = (value: string, index: number) => index ? `${value}-${index}` : value;
+const sourceAssets = (candidate: Doc): Asset[] =>
+  Array.from({ length: photoCount(candidate) }, (_, index) => ({
+    publicId: indexedId(candidate.publicId, index), deliveryType: 'authenticated',
+  }));
+const publicationAssets = (version: string, count: number): Asset[] =>
+  Array.from({ length: count }, (_, index) => publicAssets(indexedId(version, index))).flat();
+const photoAssets = (photo: Doc): Asset[] =>
+  [photo, ...(photo.gallery ?? [])].flatMap((entry) => publicAssets(entry.version));
+function imageIndex(request: Request, count: number) {
+  const raw = new URL(request.url).searchParams.get('index') ?? '0';
+  if (!/^[0-2]$/.test(raw) || Number(raw) >= count)
+    throw new HttpError(400, 'Invalid photo index');
+  return Number(raw);
+}
+async function publishGallery(env: Env, candidate: Doc, version: string) {
+  const photos: Doc[] = [], assets: Asset[] = [];
+  const cloud = new Cloudinary(env);
+  for (const [index, source] of sourceAssets(candidate).entries()) {
+    const result = await cloud.derivatives(source.publicId, indexedId(version, index), photoCount(candidate) > 1);
+    photos.push(result.photo);
+    assets.push(...result.assets);
+  }
+  return { photo: { ...photos[0], ...(photos.length > 1 ? { gallery: photos.slice(1) } : {}) }, assets };
+}
 const activeArchive = (archive: Doc | null) =>
   archive?.archiveStatus === 'unpublished' ? archive : null;
 const publicAssets = (version: string): Asset[] =>
@@ -78,6 +106,9 @@ async function reserve(
   const input = await json(request);
   const serviceId = id(input.serviceId),
     submissionId = id(input.submissionId);
+  const count = input.photoCount === undefined ? 1 : input.photoCount;
+  if (!Number.isInteger(count) || count < 1 || count > 3)
+    throw new HttpError(400, 'Photo count must be an integer from 1 to 3');
   const version = input.expectedPhotoVersion ?? null;
   if (version !== null) id(version);
   const candidateId = crypto.randomUUID().replaceAll('-', '');
@@ -166,7 +197,7 @@ async function reserve(
       queue(
         store,
         writes,
-        [sourceAsset(activeCandidate)],
+        sourceAssets(activeCandidate),
         'superseded-review',
         future(24 * 7),
       );
@@ -183,6 +214,8 @@ async function reserve(
         expectedPhotoVersion: version,
         status: 'reserved',
         publicId: privatePublicId,
+        photoCount: count,
+        photos: [],
         createdAt: now(),
         updatedAt: now(),
         expiresAt,
@@ -191,7 +224,7 @@ async function reserve(
     queue(
       store,
       writes,
-      [{ publicId: privatePublicId, deliveryType: 'authenticated' }],
+      sourceAssets({ publicId: privatePublicId, photoCount: count }),
       'expired-reservation',
       expiresAt,
     );
@@ -229,14 +262,16 @@ async function upload(
   jpegDimensions(bytes);
   const token = crypto.randomUUID();
   let candidate: Doc = {};
+  let index = 0;
   await store.transaction(async (tx, writes) => {
     const data = await store.get(candidatePath(candidateId), tx);
     owner(data, uid, isAdmin);
     candidate = data;
+    index = imageIndex(request, photoCount(data));
     const control = await store.get('photoSettings/control', tx);
     if (control?.uploadsEnabled === false)
       throw new HttpError(503, 'Photo uploads paused');
-    if (data.status !== 'reserved' || data.expiresAt <= now())
+    if (data.status !== 'reserved' || data.expiresAt <= now() || index !== (data.photos?.length ?? 0))
       throw new HttpError(409, 'Candidate cannot be uploaded');
     writes.push(
       store.write(
@@ -249,13 +284,13 @@ async function upload(
     queue(
       store,
       writes,
-      [sourceAsset(data)],
+      sourceAssets(data),
       'abandoned-upload',
       data.expiresAt,
     );
   });
   const cloud = new Cloudinary(env);
-  const image = await cloud.upload(candidate.publicId, bytes, 'authenticated');
+  const image = await cloud.upload(indexedId(candidate.publicId, index), bytes, 'authenticated');
   await store.transaction(async (tx, writes) => {
     const data = await store.get(candidatePath(candidateId), tx);
     owner(data, uid, isAdmin);
@@ -265,10 +300,11 @@ async function upload(
       store.write(
         candidatePath(candidateId),
         {
-          status: 'uploaded',
-          width: image.width,
-          height: image.height,
-          bytes: image.bytes,
+          status: index + 1 === photoCount(data) ? 'uploaded' : 'reserved',
+          photos: [...(data.photos ?? []), { width: image.width, height: image.height, bytes: image.bytes }],
+          width: index === 0 ? image.width : data.width,
+          height: index === 0 ? image.height : data.height,
+          bytes: index === 0 ? image.bytes : data.bytes,
           updatedAt: now(),
         },
         true,
@@ -277,7 +313,8 @@ async function upload(
   });
   return {
     candidateId,
-    status: 'uploaded',
+    status: index + 1 === photoCount(candidate) ? 'uploaded' : 'reserved',
+    index,
     width: image.width,
     height: image.height,
   };
@@ -314,7 +351,7 @@ async function remove(
           expiresAt: now(),
         }),
       );
-    queue(store, writes, [sourceAsset(data)], 'owner-removed');
+    queue(store, writes, sourceAssets(data), 'owner-removed');
   });
   return { removed: true };
 }
@@ -339,7 +376,7 @@ async function reviewPhoto(
   let proposal: Doc = {},
     candidate: Doc | null = null,
     expected: string | null = null;
-  const assets = input.decision === 'approved' ? publicAssets(version) : [];
+  let assets: Asset[] = [];
   await store.transaction(async (tx, writes) => {
     const data = await store.get(`serviceRequests/${requestId}`, tx);
     if (
@@ -413,7 +450,7 @@ async function reviewPhoto(
         queue(
           store,
           writes,
-          [sourceAsset(candidate)],
+          sourceAssets(candidate),
           'rejected',
           future(24 * 7),
         );
@@ -438,7 +475,8 @@ async function reviewPhoto(
       (candidate.ownerId !== data.ownerId ||
         candidate.submissionId !== requestId ||
         candidate.serviceId !== data.providerId ||
-        candidate.status !== 'uploaded')
+        candidate.status !== 'uploaded' ||
+        photoCount(candidate) !== (data.photoChange.photoCount ?? 1))
     )
       throw new HttpError(409, 'Candidate does not match this submission');
     if (data.photoChange.action === 'replace' && !candidate)
@@ -474,18 +512,17 @@ async function reviewPhoto(
         expiresAt: future(0.17),
       }),
     );
-    if (input.decision === 'approved' && candidate)
+    if (input.decision === 'approved' && candidate) {
+      assets = publicationAssets(version, photoCount(candidate));
       queue(store, writes, assets, 'failed-publication', future(1));
+    }
   });
   if (input.decision === 'rejected')
     return { photoReviewStatus: 'rejected', approvedPlacePhoto: null };
-  let published: Awaited<ReturnType<Cloudinary['derivatives']>> | null = null;
+  let published: Awaited<ReturnType<typeof publishGallery>> | null = null;
   try {
     if (input.decision === 'approved' && candidate)
-      published = await new Cloudinary(env).derivatives(
-        (candidate as Doc).publicId,
-        version,
-      );
+      published = await publishGallery(env, candidate as Doc, version);
     await store.transaction(async (tx, writes) => {
       const data = await store.get(`serviceRequests/${requestId}`, tx);
       const provider = await store.get(
@@ -552,11 +589,12 @@ async function reviewPhoto(
           queue(
             store,
             writes,
-            publicAssets(provider.placePhoto.version),
+            photoAssets(provider.placePhoto),
             'replacement',
           );
       }
-      if (input.decision === 'approved' && !provider && archive)
+      if (input.decision === 'approved' && !provider && archive) {
+        if (archive.placePhoto?.version) queue(store, writes, photoAssets(archive.placePhoto), 'replacement');
         writes.push(
           store.write(
             `archivedProviders/${proposal.providerId}`,
@@ -564,6 +602,7 @@ async function reviewPhoto(
             true,
           ),
         );
+      }
       if (candidate) {
         writes.push(
           store.write(
@@ -583,7 +622,7 @@ async function reviewPhoto(
           queue(
             store,
             writes,
-            [sourceAsset(candidate)],
+            sourceAssets(candidate),
             'rejected',
             future(24 * 7),
           );
@@ -652,14 +691,11 @@ async function restorePhoto(env: Env, store: Store, serviceId: string) {
   );
   if (!candidate) throw new HttpError(404, 'Private source unavailable');
   const version = crypto.randomUUID().replaceAll('-', ''),
-    assets = publicAssets(version);
+    assets = publicationAssets(version, photoCount(candidate));
   await store.transaction(async (_tx, writes) =>
     queue(store, writes, assets, 'failed-restoration', future(1)),
   );
-  const published = await new Cloudinary(env).derivatives(
-    candidate.publicId,
-    version,
-  );
+  const published = await publishGallery(env, candidate, version);
   await store.transaction(async (tx, writes) => {
     const current = await store.get(`providers/${serviceId}`, tx);
     if (!current || current.ownerId !== provider.ownerId || current.placePhoto)
@@ -752,7 +788,7 @@ async function applyServicePhoto(
       throw new HttpError(503, 'Photo processing paused');
   }
   const version = crypto.randomUUID().replaceAll('-', '');
-  const assets = input.action === 'replace' ? publicAssets(version) : [];
+  let assets: Asset[] = [];
   let candidate: Doc | null = null;
   let expected: string | null = null;
   if (input.action === 'remove') {
@@ -782,7 +818,7 @@ async function applyServicePhoto(
             true,
           ),
         );
-      if (expected) queue(store, writes, publicAssets(expected), 'replacement');
+      if (expected) queue(store, writes, photoAssets(target.placePhoto), 'replacement');
     });
     return { placePhoto: null };
   }
@@ -803,12 +839,10 @@ async function applyServicePhoto(
       candidate.status !== 'uploaded'
     )
       throw new HttpError(409, 'Photo candidate unavailable');
+    assets = publicationAssets(version, photoCount(candidate));
     queue(store, writes, assets, 'failed-publication', future(1));
   });
-  const published = await new Cloudinary(env).derivatives(
-    (candidate as unknown as Doc).publicId,
-    version,
-  );
+  const published = await publishGallery(env, candidate as unknown as Doc, version);
   await store.transaction(async (tx, writes) => {
     const provider = await store.get(`providers/${serviceId}`, tx);
     const archive = await store.get(`archivedProviders/${serviceId}`, tx);
@@ -861,7 +895,7 @@ async function applyServicePhoto(
     );
     for (const asset of published.assets)
       writes.push({ delete: store.name(queuePath(asset)) });
-    if (expected) queue(store, writes, publicAssets(expected), 'replacement');
+    if (expected) queue(store, writes, photoAssets(target.placePhoto), 'replacement');
   });
   return { placePhoto: published.photo };
 }
@@ -954,7 +988,7 @@ async function cleanupService(store: Store, cloud: Cloudinary, job: Doc) {
     for (const asset of candidate.publicAssets || [])
       await cloud.destroy(asset);
     if (job.reason !== 'unpublish') {
-      await cloud.destroy(sourceAsset(candidate));
+      for (const asset of sourceAssets(candidate)) await cloud.destroy(asset);
       await store.put(
         candidatePath(candidate.candidateId || candidate.id),
         { status: 'deleted', publicAssets: [], updatedAt: now() },
@@ -1032,7 +1066,7 @@ export async function reconcileOrphans(store: Store, cloud: Cloudinary) {
     if (existingJob?.status === 'pending') continue;
     let referenced = false;
     if (deliveryType === 'authenticated') {
-      const candidateId = publicId.split('/').at(-1);
+      const candidateId = publicId.split('/').at(-1)?.replace(/-[1-3]$/, '');
       if (candidateId && /^[A-Za-z0-9_-]{1,128}$/.test(candidateId)) {
         const candidate = await store.get(candidatePath(candidateId));
         if (candidate && candidate.status !== 'deleted') {
@@ -1075,7 +1109,7 @@ export async function reconcileOrphans(store: Store, cloud: Cloudinary) {
         }
       }
     } else {
-      const version = publicId.split('/').at(-2);
+      const version = publicId.split('/').at(-2)?.replace(/-[1-3]$/, '');
       if (version && /^[A-Za-z0-9_-]{1,128}$/.test(version)) {
         const candidates = await store.list(
           'servicePhotos',
@@ -1141,7 +1175,7 @@ export async function cleanupAssets(store: Store, cloud: Cloudinary) {
     try {
       // A queued public object may still be the approved image if an earlier deletion raced publication.
       if (job.deliveryType === 'authenticated') {
-        const candidateId = String(job.publicId).split('/').at(-1)!;
+        const candidateId = String(job.publicId).split('/').at(-1)!.replace(/-[1-3]$/, '');
         const candidate = await store.get(candidatePath(id(candidateId)));
         if (candidate) {
           const service = await store.get(
@@ -1236,10 +1270,7 @@ export async function cleanupAssets(store: Store, cloud: Cloudinary) {
           }
           for (const asset of candidate.publicAssets || [])
             await cloud.destroy(asset);
-          await cloud.destroy({
-            publicId: job.publicId,
-            deliveryType: job.deliveryType,
-          });
+          for (const asset of sourceAssets(candidate)) await cloud.destroy(asset);
           if (candidate.status !== 'deleted')
             await store.put(
               candidatePath(candidateId),
@@ -1255,7 +1286,7 @@ export async function cleanupAssets(store: Store, cloud: Cloudinary) {
         }
       }
       if (job.deliveryType === 'upload') {
-        const version = String(job.publicId).split('/').at(-2)!;
+        const version = String(job.publicId).split('/').at(-2)!.replace(/-[1-3]$/, '');
         const candidates = await store.list(
           'servicePhotos',
           'approvedPhoto.version',
@@ -1444,12 +1475,12 @@ async function deleteAccount(
     if (photo.status === 'deleted') continue;
     const candidates: Asset[] = [
       ...(typeof photo.publicId === 'string' && photo.publicId
-        ? [sourceAsset(photo)]
+        ? sourceAssets(photo)
         : []),
       ...(Array.isArray(photo.publicAssets) ? photo.publicAssets : []),
       ...(typeof photo.approvedPhoto?.version === 'string' &&
       photo.approvedPhoto.version
-        ? publicAssets(photo.approvedPhoto.version)
+        ? photoAssets(photo.approvedPhoto)
         : []),
     ];
     for (const asset of candidates) {
@@ -1688,7 +1719,7 @@ export async function handle(request: Request, env: Env): Promise<Response> {
         if (!['uploaded', 'approved', 'rejected'].includes(candidate.status))
           throw new HttpError(404, 'Preview unavailable');
         const bytes = await new Cloudinary(env).privateBytes(
-          candidate.publicId,
+          indexedId(candidate.publicId, imageIndex(request, photoCount(candidate))),
         );
         return new Response(bytes as BodyInit, {
           headers: {

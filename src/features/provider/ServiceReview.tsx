@@ -47,7 +47,9 @@ export function ServiceReview({
 
   const photoLabel =
     photoDraft?.action === 'replace'
-      ? 'صورة جديدة قيد المراجعة بعد الإرسال'
+      ? photoDraft.photoCount && photoDraft.photoCount > 1
+        ? `${photoDraft.photoCount} صور قيد المراجعة بعد الإرسال`
+        : 'صورة جديدة قيد المراجعة بعد الإرسال'
       : photoDraft?.action === 'remove'
         ? 'طلب إزالة الصورة المنشورة'
         : hasApprovedPhoto

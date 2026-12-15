@@ -8,6 +8,8 @@ import {
   deleteUnpublishedService,
   reconcileOrphans,
   reserve,
+  upload,
+  remove,
   restorePhoto,
   reviewPhoto,
 } from '../src/index.ts';
@@ -835,5 +837,192 @@ test('photo rejection preserves active review locks and foreign candidate record
     const before = structuredClone(db.docs);
     await assert.rejects(reviewPhoto(req({ decision: 'rejected', reason: 'QA rejection' }), env, db.asStore(), 'submission', 'admin'), conflict);
     assert.deepEqual(db.docs, before);
+  }
+});
+
+
+test('gallery reservation validates bounded counts without writes and reserves all private assets', async () => {
+  for (const photoCount of [0, 4, 5, 1.5, '2', null]) {
+    const db = new MemoryStore({'providers/shop': {ownerId: 'owner'}});
+    await assert.rejects(reserve(req({serviceId:'shop',submissionId:'s',photoCount}),env,db.asStore(),'owner'), e => e instanceof HttpError && e.status === 400);
+    assert.equal(Object.keys(db.docs).length,1);
+  }
+  const db = new MemoryStore({'providers/shop': {ownerId:'owner'}});
+  const {candidateId} = await reserve(req({serviceId:'shop',submissionId:'s',photoCount:3}),env,db.asStore(),'owner');
+  assert.equal(db.docs[`servicePhotos/${candidateId}`].photoCount,3);
+  assert.equal(Object.keys(db.docs).filter(p=>p.startsWith('photoCleanupJobs/')).length,3);
+});
+test('gallery upload enforces owner, bounds and sequential completion; removal queues every source', async () => {
+  const db = new MemoryStore({'providers/shop':{ownerId:'owner'}});
+  const {candidateId} = await reserve(req({serviceId:'shop',submissionId:'s',photoCount:2}),env,db.asStore(),'owner');
+  const bytes = new Uint8Array([255,216,255,192,0,17,8,1,224,2,128,3,1,0,0,2,0,0,3,0,0,255,217]);
+  const request = (index:number)=>new Request(`https://worker.test?index=${index}`,{method:'PUT',headers:{'content-type':'image/jpeg'},body:bytes});
+  const uploaded:string[]=[];
+  const stub=mock.method(Cloudinary.prototype,'upload',async(publicId:string)=>{uploaded.push(publicId);return {width:640,height:480,bytes:23,secure_url:'https://example.test/photo'};});
+  try {
+    await assert.rejects(upload(request(0),env,db.asStore(),'stranger',candidateId),e=>e instanceof HttpError && e.status===404);
+    await assert.rejects(upload(request(2),env,db.asStore(),'owner',candidateId),e=>e instanceof HttpError && e.status===400);
+    await assert.rejects(upload(request(3),env,db.asStore(),'owner',candidateId),e=>e instanceof HttpError && e.status===400);
+    await assert.rejects(upload(request(1),env,db.asStore(),'owner',candidateId),conflict);
+    const first=await upload(request(0),env,db.asStore(),'owner',candidateId);
+    assert.equal(first.status,'reserved');
+    await assert.rejects(upload(request(0),env,db.asStore(),'owner',candidateId),conflict);
+    const last=await upload(request(1),env,db.asStore(),'owner',candidateId);
+    assert.equal(last.status,'uploaded');
+    assert.equal(db.docs[`servicePhotos/${candidateId}`].photos.length,2);
+    assert.equal(uploaded[1],`${uploaded[0]}-1`);
+    await remove(db.asStore(),'owner',candidateId);
+    const jobs=Object.values(db.docs).filter(d=>d.reason==='owner-removed');
+    assert.equal(jobs.length,2);
+  } finally {stub.mock.restore();}
+});
+test('gallery approval publishes all images atomically and validates declared review count', async () => {
+  const db=reviewDb();
+  db.docs['servicePhotos/candidate'].photoCount=3;
+  await assert.rejects(reviewPhoto(req({decision:'approved'}),env,db.asStore(),'submission','admin'),conflict);
+  db.docs['serviceRequests/submission'].photoChange.photoCount=3;
+  const sources:string[]=[];
+  const stub=mock.method(Cloudinary.prototype,'derivatives',async(source:string,version:string)=>{sources.push(source);return {photo:{...oldPhoto,version},assets:[]};});
+  try {
+    await reviewPhoto(req({decision:'approved'}),env,db.asStore(),'submission','admin');
+    const photo=db.docs['providers/shop'].placePhoto;
+    assert.equal(photo.gallery.length,2);
+    assert.equal(photo.gallery[0].version,`${photo.version}-1`);
+    assert.equal(photo.gallery[1].gallery,undefined);
+    assert.deepEqual(sources,['private/source','private/source-1','private/source-2']);
+  } finally {stub.mock.restore();}
+});
+test('failed gallery derivatives leave every partial public output queued without publishing', async () => {
+  const db=reviewDb();
+  db.docs['servicePhotos/candidate'].photoCount=3;
+  db.docs['serviceRequests/submission'].photoChange.photoCount=3;
+  let calls=0;
+  const stub=mock.method(Cloudinary.prototype,'derivatives',async(_source:string,version:string)=>{if(++calls===2)throw new Error('failed derivative');return {photo:{...oldPhoto,version},assets:[]};});
+  try {
+    await assert.rejects(reviewPhoto(req({decision:'approved'}),env,db.asStore(),'submission','admin'),/failed derivative/);
+    assert.deepEqual(db.docs['providers/shop'].placePhoto,oldPhoto);
+    assert.equal(Object.values(db.docs).filter(d=>d.reason==='failed-publication').length,6);
+    assert.equal(db.docs['servicePhotos/candidate'].status,'uploaded');
+  } finally {stub.mock.restore();}
+});
+test('gallery account deletion queues all private and public assets', async () => {
+  const db=new MemoryStore({'servicePhotos/c':{ownerId:'owner',status:'approved',publicId:'private/c',photoCount:3,approvedPhoto:{...oldPhoto,gallery:[{...oldPhoto,version:'old-1'},{...oldPhoto,version:'old-2'}]}}});
+  await deleteAccount({...env,CLOUDINARY_CLOUD_NAME:''},db.asStore(),{uid:'owner',admin:false,authTime:Math.floor(Date.now()/1000)});
+  assert.equal(Object.values(db.docs).filter(d=>d.reason==='account-delete').length,9);
+});
+
+test('gallery archive restoration republishes every image and unpublish preserves all private sources', async () => {
+  const original={...oldPhoto,gallery:[{...oldPhoto,version:'old-1'}]};
+  const db=new MemoryStore({
+    'providers/shop':{ownerId:'owner'},
+    'archivedProviders/shop':{ownerId:'owner',archiveStatus:'restored',placePhoto:original},
+    'servicePhotos/candidate':{ownerId:'owner',serviceId:'shop',submissionId:'s',status:'approved',publicId:'private/source',photoCount:2,approvedPhoto:original},
+  });
+  const derivatives=mock.method(Cloudinary.prototype,'derivatives',async(_source:string,version:string)=>({photo:{...oldPhoto,version},assets:[{publicId:`service-photos/public/${version}/detail`,deliveryType:'upload' as const}]}));
+  const destroyed:string[]=[];
+  const destroy=mock.method(Cloudinary.prototype,'destroy',async(asset:any)=>{destroyed.push(asset.publicId);return {};});
+  try {
+    const result=await restorePhoto(env,db.asStore(),'shop');
+    assert.equal(result.placePhoto.gallery.length,1);
+    delete db.docs['providers/shop'];
+    db.docs['archivedProviders/shop'].archiveStatus='unpublished';
+    await cleanupService(db.asStore(),new Cloudinary(env),{id:'job',providerId:'shop',ownerId:'owner',reason:'unpublish'});
+    assert.equal(destroyed.length,2);
+    assert.ok(destroyed.every(value=>value.startsWith('service-photos/public/')));
+    await cleanupService(db.asStore(),new Cloudinary(env),{id:'delete-job',providerId:'shop',ownerId:'owner',reason:'delete'});
+    assert.deepEqual(destroyed.slice(-2),['private/source','private/source-1']);
+  } finally {derivatives.mock.restore();destroy.mock.restore();}
+});
+
+test('partial gallery upload failure can be removed and all three sources remain queued', async () => {
+  const db=new MemoryStore({'providers/shop':{ownerId:'owner'}});
+  const {candidateId}=await reserve(req({serviceId:'shop',submissionId:'s',photoCount:3}),env,db.asStore(),'owner');
+  const bytes=new Uint8Array([255,216,255,192,0,17,8,1,224,2,128,3,1,0,0,2,0,0,3,0,0,255,217]);
+  const request=(index:number)=>new Request(`https://worker.test?index=${index}`,{method:'PUT',headers:{'content-type':'image/jpeg'},body:bytes});
+  let count=0;
+  const stub=mock.method(Cloudinary.prototype,'upload',async()=>{if(++count===2)throw new Error('upload failed');return {width:640,height:480,bytes:23,secure_url:'https://example.test/image'};});
+  try {
+    await upload(request(0),env,db.asStore(),'owner',candidateId);
+    await assert.rejects(upload(request(1),env,db.asStore(),'owner',candidateId),/upload failed/);
+    assert.equal(db.docs[`servicePhotos/${candidateId}`].status,'uploading');
+    await remove(db.asStore(),'owner',candidateId);
+    assert.equal(db.docs[`servicePhotos/${candidateId}`].status,'deleted');
+    assert.equal(Object.values(db.docs).filter(d=>d.reason==='owner-removed').length,3);
+    assert.equal(db.docs['photoUploadQuotas/owner'].attempts,1);
+  } finally {stub.mock.restore();}
+});
+test('three-photo approval registers six cleanup jobs before its first external derivative', async () => {
+  const db=reviewDb();
+  db.docs['servicePhotos/candidate'].photoCount=3;
+  db.docs['serviceRequests/submission'].photoChange.photoCount=3;
+  const stub=mock.method(Cloudinary.prototype,'derivatives',async()=>{
+    assert.equal(Object.values(db.docs).filter(d=>d.reason==='failed-publication').length,6);
+    throw new Error('stop before publication');
+  });
+  try {await assert.rejects(reviewPhoto(req({decision:'approved'}),env,db.asStore(),'submission','admin'),/stop before publication/);}
+  finally {stub.mock.restore();}
+});
+test('admin direct publication rejects a tampered out-of-range candidate count', async () => {
+  const db=reviewDb();
+  db.docs['servicePhotos/candidate'].photoCount=4;
+  await assert.rejects(applyServicePhoto(req({action:'replace',candidateId:'candidate',expectedPhotoVersion:'old'}),env,db.asStore(),'shop','admin'),conflict);
+  assert.deepEqual(db.docs['providers/shop'].placePhoto,oldPhoto);
+  assert.equal(Object.values(db.docs).filter(d=>d.reason==='failed-publication').length,0);
+});
+
+test('gallery derivatives bound each image to six calls and preserve strict size caps and full detail framing', async () => {
+  const cloud=new Cloudinary(env);
+  const transformations:string[]=[];
+  const privateBytes=mock.method(cloud,'privateBytes',async(_source:string,transform:string)=>{
+    transformations.push(transform);
+    return new Uint8Array(transform.includes('q_75')?80001:transform.includes('q_82')?300001:100);
+  });
+  const uploads:{limit:number,bytes:number}[]=[];
+  const upload=mock.method(cloud,'upload',async(_id:string,bytes:Uint8Array,_type:string,limit:number)=>{
+    uploads.push({limit,bytes:bytes.length});
+    return {width:800,height:600,bytes:bytes.length,secure_url:'https://example.test/image'};
+  });
+  try {
+    await cloud.derivatives('private/source','version',true);
+    assert.equal(transformations.length+uploads.length,6);
+    assert.deepEqual(transformations,[
+      'c_fill,w_480,h_360,g_center/f_jpg,q_75',
+      'c_fill,w_240,h_180,g_center/f_jpg,q_40',
+      'c_limit,w_1280,h_1280/f_jpg,q_82',
+      'c_limit,w_800,h_800/f_jpg,q_45',
+    ]);
+    assert.deepEqual(uploads.map(entry=>entry.limit),[80000,300000]);
+    assert.ok(uploads.every(entry=>entry.bytes<=entry.limit));
+  } finally {privateBytes.mock.restore();upload.mock.restore();}
+});
+test('gallery derivatives reject an oversized fallback after two calls and clean failed uploads within eight calls', async () => {
+  const cloud=new Cloudinary(env);
+  let reads=0,uploads=0,destroys=0;
+  let oversized=true;
+  const privateBytes=mock.method(cloud,'privateBytes',async(_source:string,transform:string)=>{
+    reads++;
+    return new Uint8Array(oversized?500000:transform.includes('q_75')?80001:transform.includes('q_82')?300001:100);
+  });
+  const upload=mock.method(cloud,'upload',async()=>{if(++uploads===2)throw new Error('second output failed');return {width:800,height:600,bytes:100,secure_url:'https://example.test/image'};});
+  const destroy=mock.method(cloud,'destroy',async()=>{destroys++;return {};});
+  try {
+    await assert.rejects(cloud.derivatives('private/source','version',true),e=>e instanceof HttpError&&e.status===422);
+    assert.equal(reads,2);
+    assert.equal(uploads,0);
+    oversized=false;reads=0;
+    await assert.rejects(cloud.derivatives('private/source','version',true),/second output failed/);
+    assert.equal(reads+uploads+destroys,8);
+    assert.equal(destroys,2);
+  } finally {privateBytes.mock.restore();upload.mock.restore();destroy.mock.restore();}
+});
+test('three-photo review uses gallery fitting mode while legacy single-photo review retains original mode', async () => {
+  for(const count of [1,3]) {
+    const db=reviewDb();
+    db.docs['servicePhotos/candidate'].photoCount=count;
+    db.docs['serviceRequests/submission'].photoChange.photoCount=count;
+    const modes:boolean[]=[];
+    const stub=mock.method(Cloudinary.prototype,'derivatives',async(_source:string,version:string,mode=false)=>{modes.push(mode);return {photo:{...oldPhoto,version},assets:[]};});
+    try {await reviewPhoto(req({decision:'approved'}),env,db.asStore(),'submission','admin');assert.deepEqual(modes,Array(count).fill(count>1));}
+    finally {stub.mock.restore();}
   }
 });

@@ -534,7 +534,9 @@ describe('service photos UI & state', () => {
 
     expect(mockLaunchLibrary).toHaveBeenCalledWith({
       mediaTypes: ['images'],
-      allowsMultipleSelection: false,
+      allowsMultipleSelection: true,
+      selectionLimit: 3,
+      orderedSelection: true,
       quality: 1,
       exif: false,
     });
@@ -547,6 +549,149 @@ describe('service photos UI & state', () => {
     expect(mockDeleteFile).toHaveBeenCalledWith('file:///cache/processed.jpg');
     expect(mockContextRelease).toHaveBeenCalled();
     expect(mockRenderRelease).toHaveBeenCalled();
+  });
+
+  it('uploads three photos, preserves retained files when removing the cover, and retries with the gallery count intact', async () => {
+    const submit = jest
+      .fn<(...args: unknown[]) => Promise<string>>()
+      .mockRejectedValueOnce(new Error('Network request failed'))
+      .mockRejectedValueOnce(new Error('permission-denied'))
+      .mockResolvedValue('r-submitted');
+    const providerState = createProviderStateValue({ submit });
+    jest
+      .spyOn(ProviderContextModule, 'useProviderState')
+      .mockReturnValue(providerState);
+    mockLaunchLibrary.mockResolvedValue({
+      canceled: false,
+      assets: Array.from({ length: 3 }, (_, index) => ({
+        uri: `file:///picker/photo-${index}.jpg`,
+        width: 1280,
+        height: 960,
+      })),
+    });
+    const context = {
+      resize: jest.fn(),
+      release: jest.fn(),
+      renderAsync: jest.fn(async () => {
+        mockExistingUris.add('file:///cache/gallery.jpg');
+        mockFileSizes.set('file:///cache/gallery.jpg', 210_000);
+        return {
+          width: 1280,
+          height: 960,
+          release: jest.fn(),
+          saveAsync: jest.fn(async () => ({
+            uri: 'file:///cache/gallery.jpg',
+          })),
+        };
+      }),
+    };
+    context.resize.mockReturnValue(context);
+    mockManipulate.mockReturnValue(context);
+    await render(
+      <FeedbackProvider>
+        <ServiceForm listing={makeListing()} />
+      </FeedbackProvider>,
+    );
+    await fireEvent.changeText(
+      screen.getByDisplayValue('سباك صحي محترف'),
+      'سباك محترف وخدمة منزلية',
+    );
+    await fireEvent.press(
+      screen.getByLabelText('التالي: بيانات التواصل والمكان'),
+    );
+    await fireEvent.press(screen.getByText('اختيار صورة من المعرض'));
+    await waitFor(() =>
+      expect(screen.getByLabelText('صورة الخدمة 3')).toBeTruthy(),
+    );
+    expect(screen.queryByText(/إضافة صور/)).toBeNull();
+    const retainedUris = [2, 3].map(
+      (index) =>
+        screen.getByLabelText(`صورة الخدمة ${index}`).props.source as string,
+    );
+    await fireEvent.press(screen.getByText('حذف 1'));
+    await waitFor(() =>
+      expect(screen.queryByLabelText('صورة الخدمة 3')).toBeNull(),
+    );
+    for (const uri of retainedUris)
+      expect(mockExistingUris.has(uri)).toBe(true);
+    mockLaunchLibrary.mockResolvedValueOnce({
+      canceled: false,
+      assets: [
+        { uri: 'file:///picker/additional.jpg', width: 1280, height: 960 },
+      ],
+    });
+    await fireEvent.press(screen.getByText('إضافة صور (2/٣)'));
+    await waitFor(() =>
+      expect(screen.getByLabelText('صورة الخدمة 3')).toBeTruthy(),
+    );
+    await fireEvent.press(screen.getByText('مراجعة البيانات'));
+    const checkboxes = screen.getAllByRole('checkbox');
+    await fireEvent.press(checkboxes[checkboxes.length - 1]);
+    await fireEvent.press(screen.getByText('إرسال الطلب للمراجعة'));
+    for (let index = 0; index < 3; index++) {
+      await waitFor(() => expect(mockXhrInstances).toHaveLength(index + 1));
+      expect(providerState.submit).not.toHaveBeenCalled();
+      expect(mockXhrInstances[index].url).toBe(
+        `https://photos.example.workers.dev/v1/photos/candidates/cand-1${index ? `?index=${index}` : ''}`,
+      );
+      await act(async () => {
+        mockXhrInstances[index].status = 200;
+        mockXhrInstances[index].onload?.();
+      });
+    }
+    await waitFor(() => expect(providerState.submit).toHaveBeenCalledTimes(1));
+    expect((providerState.submit as jest.Mock).mock.calls[0][0]).toMatchObject({
+      photoChange: { action: 'replace', candidateId: 'cand-1', photoCount: 3 },
+    });
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'إرسال الطلب للمراجعة' }).props
+          .accessibilityState.disabled,
+      ).toBe(false),
+    );
+    await fireEvent.press(screen.getByText('إرسال الطلب للمراجعة'));
+    for (let index = 3; index < 6; index++) {
+      await waitFor(() => expect(mockXhrInstances).toHaveLength(index + 1));
+      await act(async () => {
+        mockXhrInstances[index].status = 200;
+        mockXhrInstances[index].onload?.();
+      });
+    }
+    await waitFor(() => expect(submit).toHaveBeenCalledTimes(3));
+    expect(submit.mock.calls[2][0]).toMatchObject({
+      photoChange: { action: 'replace', photoCount: 3 },
+    });
+    const reservation = (
+      global.fetch as jest.Mock<typeof fetch>
+    ).mock.calls.find(([url]) =>
+      String(url).endsWith('/v1/photos/reservations'),
+    );
+    expect(JSON.parse(String(reservation?.[1]?.body))).toMatchObject({
+      photoCount: 3,
+    });
+  });
+
+  it('rejects a picker returning more than three images without touching the previous draft', async () => {
+    mockLaunchLibrary.mockResolvedValue({
+      canceled: false,
+      assets: Array.from({ length: 4 }, () => ({
+        uri: 'file:///picker/x.jpg',
+        width: 100,
+        height: 100,
+      })),
+    });
+    const onChange = jest.fn(async (_value: PhotoDraft) => {});
+    await render(
+      <PhotoField
+        value={{ action: 'keep' }}
+        onChange={onChange}
+        onCancel={jest.fn()}
+      />,
+    );
+    await fireEvent.press(screen.getByText('اختيار صورة من المعرض'));
+    expect(screen.getByText('أقصى عدد ٣ صور للخدمة.')).toBeTruthy();
+    expect(onChange).not.toHaveBeenCalled();
+    expect(mockManipulate).not.toHaveBeenCalled();
   });
 
   it('tracks upload progress, supports cancel, and lets ServiceForm continue without photo even when offline DELETE rejects', async () => {
@@ -996,6 +1141,7 @@ describe('service photos UI & state', () => {
       });
     });
 
+    await fireEvent(screen.getByLabelText('الصورة المقترحة للمراجعة'), 'load');
     await fireEvent.press(screen.getByText('رفض تغيير الصورة'));
 
     expect(screen.getByText('اكتب سبب رفض الصورة.')).toBeTruthy();
@@ -1044,6 +1190,68 @@ describe('service photos UI & state', () => {
       expect(onRefresh).toHaveBeenCalledTimes(2);
       expect(mockReplace).toHaveBeenCalledWith('/admin');
     });
+  });
+
+  it('shows every private gallery image and requires all three previews before approval', async () => {
+    const request: ServiceRequest = {
+      id: 'review-gallery',
+      ownerId: 'owner-1',
+      providerId: 'p1',
+      type: 'update',
+      status: 'approved',
+      proposedData: {
+        name: 'أحمد',
+        categoryId: 'plumbing',
+        serviceTitle: 'سباك',
+        description: '',
+        phone: '01012345678',
+        address: 'منشأة العمار',
+      },
+      photoChange: {
+        action: 'replace',
+        candidateId: 'gallery-candidate',
+        photoCount: 3,
+      },
+      photoReviewStatus: 'pending',
+      createdAt: '2026-01-01T00:00:00Z',
+    };
+    const onRefresh = jest.fn(async () => {});
+    await render(
+      <FeedbackProvider>
+        <AdminPhotoReview request={request} onRefresh={onRefresh} />
+      </FeedbackProvider>,
+    );
+    await fireEvent.press(screen.getByText('عرض الصورة الخاصة'));
+    await waitFor(() =>
+      expect(screen.getByLabelText('الصورة المقترحة للمراجعة 3')).toBeTruthy(),
+    );
+    expect(
+      screen.getByRole('button', { name: 'اعتماد تغيير الصورة' }).props
+        .accessibilityState.disabled,
+    ).toBe(true);
+    for (let index = 0; index < 3; index++) {
+      const image = screen.getByLabelText(
+        index === 0
+          ? 'الصورة المقترحة للمراجعة'
+          : `الصورة المقترحة للمراجعة ${index + 1}`,
+      );
+      expect(image.props.cachePolicy).toBe('none');
+      expect(image.props.source.headers.Authorization).toBe(
+        'Bearer test-token',
+      );
+      await fireEvent(image, 'load');
+      if (index < 2)
+        expect(
+          screen.getByRole('button', { name: 'اعتماد تغيير الصورة' }).props
+            .accessibilityState.disabled,
+        ).toBe(true);
+    }
+    expect(
+      screen.getByRole('button', { name: 'اعتماد تغيير الصورة' }).props
+        .accessibilityState.disabled,
+    ).toBe(false);
+    await fireEvent.press(screen.getByText('اعتماد تغيير الصورة'));
+    await waitFor(() => expect(onRefresh).toHaveBeenCalledTimes(1));
   });
 
   it('offers RecoverServicePhotoAction when a restored published service awaits paused photo recovery and retries cleanly', async () => {

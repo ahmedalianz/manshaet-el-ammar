@@ -94,7 +94,7 @@ describe('Add Service visual and illustration upgrades', () => {
 
     expect(screen.getByText('أهلًا بيك في دليل أهل منشأة العمار')).toBeTruthy();
     expect(screen.getByText('تعريف الخدمة')).toBeTruthy();
-    expect(screen.queryByText('صورة المكان — اختياري')).toBeNull();
+    expect(screen.queryByText('صور الخدمة — حتى ٣ صور')).toBeNull();
 
     await fireEvent.press(
       screen.getByRole('button', { name: 'اختيار نوع الخدمة' }),
@@ -125,7 +125,7 @@ describe('Add Service visual and illustration upgrades', () => {
     );
 
     expect(screen.getByText('إزاي الناس توصل ليك؟')).toBeTruthy();
-    expect(screen.getByText('صورة المكان — اختياري')).toBeTruthy();
+    expect(screen.getByText('صور الخدمة — حتى ٣ صور')).toBeTruthy();
   });
 
   it('renders enabled dropzone and compact single-notice unavailable state in PhotoField', async () => {

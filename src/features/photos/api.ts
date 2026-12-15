@@ -1,10 +1,7 @@
 import { auth } from '../../lib/firebase/auth';
 
 export const getPhotoApiUrl = () => {
-  const raw = process.env.EXPO_PUBLIC_PHOTO_API_URL?.trim().replace(
-    /\/+$/,
-    '',
-  );
+  const raw = process.env.EXPO_PUBLIC_PHOTO_API_URL?.trim().replace(/\/+$/, '');
   if (!raw) return undefined;
   if (/^https?:\/\//i.test(raw)) return raw;
   if (/^(localhost|127\.0\.0\.1|10\.0\.2\.2)(:\d+)?(\/|$)/i.test(raw))
@@ -48,11 +45,14 @@ export function photoErrorMessage(status: number, rawError?: string): string {
 export type PhotoDraft = {
   action: 'keep' | 'replace' | 'remove';
   localUri?: string;
+  localUris?: string[];
+  photoCount?: number;
   candidateId?: string;
   submissionId?: string;
   uploaded?: boolean;
   needsCleanup?: boolean;
 };
+export { photoDraftUris } from './draftPhotos';
 export async function photoRequest<T>(
   path: string,
   init: RequestInit = {},
@@ -84,6 +84,7 @@ export async function uploadPhoto(
   uri: string,
   onProgress: (progress: number) => void,
   signal: AbortSignal,
+  photoIndex = 0,
 ) {
   const apiUrl = getPhotoApiUrl();
   if (!apiUrl || !auth?.currentUser)
@@ -97,7 +98,7 @@ export async function uploadPhoto(
     signal.addEventListener('abort', abort);
     xhr.open(
       'PUT',
-      `${apiUrl}/v1/photos/candidates/${encodeURIComponent(candidateId)}`,
+      `${apiUrl}/v1/photos/candidates/${encodeURIComponent(candidateId)}${photoIndex ? `?index=${photoIndex}` : ''}`,
     );
     xhr.setRequestHeader('Authorization', `Bearer ${token}`);
     xhr.setRequestHeader('Content-Type', 'image/jpeg');

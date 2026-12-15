@@ -10,15 +10,98 @@ import { AddServiceArtwork } from '../provider/AddServiceArtwork';
 import { ProviderAction } from '../provider/ProviderPage';
 import { useAppTheme } from '../../theme/ThemeProvider';
 import { typography } from '../../theme/typography';
-import { getPhotoApiUrl, type PhotoDraft } from './api';
+import { getPhotoApiUrl, photoDraftUris, type PhotoDraft } from './api';
 import { deleteDraftPhoto } from './draftFiles';
 
 const PHOTO_TIPS = ['واجهة واضحة', 'إضاءة نهارية', 'بدون أشخاص'] as const;
+
+async function preparePhoto(
+  asset: ImagePicker.ImagePickerAsset,
+): Promise<string> {
+  if (
+    asset.width > 0 &&
+    asset.height > 0 &&
+    asset.width * asset.height > 60_000_000
+  )
+    throw new Error('الصورة كبيرة جدًا. اختار صورة أصغر.');
+  let output: { uri: string } | undefined;
+  for (const [edge, quality] of [
+    [1280, 0.78],
+    [1100, 0.65],
+    [900, 0.55],
+    [768, 0.45],
+  ] as const) {
+    const context = ImageManipulator.manipulate(asset.uri, {
+      maxWidth: edge,
+      maxHeight: edge,
+    });
+    let rendered: Awaited<ReturnType<typeof context.renderAsync>> | undefined;
+    try {
+      if (asset.width > 0 && asset.height > 0) {
+        const ratio = Math.min(1, edge / Math.max(asset.width, asset.height));
+        context.resize({
+          width: Math.max(1, Math.round(asset.width * ratio)),
+          height: Math.max(1, Math.round(asset.height * ratio)),
+        });
+      }
+      rendered = await context.renderAsync();
+      if (rendered.width <= 0 || rendered.height <= 0)
+        throw new Error('تعذر قراءة أبعاد الصورة.');
+      const nextOutput = await rendered.saveAsync({
+        format: SaveFormat.JPEG,
+        compress: quality,
+      });
+      if (output && Platform.OS !== 'web') {
+        try {
+          const previousFile = new File(output.uri);
+          if (previousFile.exists) previousFile.delete();
+        } catch {}
+      }
+      output = nextOutput;
+      if (
+        (Platform.OS === 'web'
+          ? (await (await fetch(output.uri)).blob()).size
+          : new File(output.uri).size) <= 300_000
+      )
+        break;
+    } finally {
+      rendered?.release?.();
+      context.release?.();
+    }
+  }
+  if (!output) throw new Error('مش قادرين نجهّز الصورة.');
+  let uri = output.uri;
+  if (Platform.OS !== 'web') {
+    const source = new File(uri);
+    try {
+      if (source.size > 500_000)
+        throw new Error('الصورة كبيرة بعد التصغير. جرّب صورة تانية.');
+      const directory = new Directory(Paths.document, 'service-photo-drafts');
+      directory.create({ idempotent: true, intermediates: true });
+      const destination = new File(
+        directory,
+        `${Date.now()}-${Math.random().toString(36).slice(2)}.jpg`,
+      );
+      await source.copy(destination);
+      if (!destination.exists || destination.size <= 0)
+        throw new Error('مش قادرين نحفظ الصورة المؤقتة. جرّب تاني.');
+      uri = destination.uri;
+    } finally {
+      try {
+        if (source.exists) source.delete();
+      } catch {}
+    }
+  }
+  if (Platform.OS === 'web' && (await (await fetch(uri)).blob()).size > 500_000)
+    throw new Error('الصورة كبيرة بعد التصغير. جرّب صورة تانية.');
+  return uri;
+}
 
 export function PhotoField({
   value,
   onChange,
   approvedUrl,
+  approvedUrls,
   pendingPhotoReview = false,
   disabled,
   progress,
@@ -27,6 +110,7 @@ export function PhotoField({
   value: PhotoDraft;
   onChange: (value: PhotoDraft) => Promise<void>;
   approvedUrl?: string;
+  approvedUrls?: string[];
   pendingPhotoReview?: boolean;
   disabled?: boolean;
   progress?: number;
@@ -36,14 +120,22 @@ export function PhotoField({
   const [error, setError] = useState('');
   const [picking, setPicking] = useState(false);
   const apiUrl = getPhotoApiUrl();
-  const pick = async () => {
+  const pick = async (append = false) => {
     setPicking(true);
     setError('');
-    let preparedUri: string | undefined;
+    const preparedUris: string[] = [];
+    const adding =
+      append &&
+      value.action === 'replace' &&
+      photoDraftUris(value).length > 0 &&
+      photoDraftUris(value).length < 3;
+    const limit = adding ? 3 - photoDraftUris(value).length : 3;
     try {
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
-        allowsMultipleSelection: false,
+        allowsMultipleSelection: true,
+        selectionLimit: limit,
+        orderedSelection: true,
         quality: 1,
         exif: false,
       });
@@ -61,97 +153,21 @@ export function PhotoField({
         }
         return;
       }
-      const asset = result.assets[0];
-      if (
-        asset.width > 0 &&
-        asset.height > 0 &&
-        asset.width * asset.height > 60_000_000
-      )
-        throw new Error('الصورة كبيرة جدًا. اختار صورة أصغر.');
-      let output: { uri: string } | undefined;
-      for (const [edge, quality] of [
-        [1280, 0.78],
-        [1100, 0.65],
-        [900, 0.55],
-        [768, 0.45],
-      ] as const) {
-        const context = ImageManipulator.manipulate(asset.uri, {
-          maxWidth: edge,
-          maxHeight: edge,
-        });
-        let rendered:
-          Awaited<ReturnType<typeof context.renderAsync>> | undefined;
-        try {
-          if (asset.width > 0 && asset.height > 0) {
-            const ratio = Math.min(
-              1,
-              edge / Math.max(asset.width, asset.height),
-            );
-            context.resize({
-              width: Math.max(1, Math.round(asset.width * ratio)),
-              height: Math.max(1, Math.round(asset.height * ratio)),
-            });
-          }
-          rendered = await context.renderAsync();
-          if (rendered.width <= 0 || rendered.height <= 0)
-            throw new Error('تعذر قراءة أبعاد الصورة.');
-          const nextOutput = await rendered.saveAsync({
-            format: SaveFormat.JPEG,
-            compress: quality,
-          });
-          if (output && Platform.OS !== 'web') {
-            try {
-              const previousFile = new File(output.uri);
-              if (previousFile.exists) previousFile.delete();
-            } catch {}
-          }
-          output = nextOutput;
-          if (
-            (Platform.OS === 'web'
-              ? (await (await fetch(output.uri)).blob()).size
-              : new File(output.uri).size) <= 300_000
-          )
-            break;
-        } finally {
-          rendered?.release?.();
-          context.release?.();
-        }
-      }
-      if (!output) return;
-      let uri = output.uri;
-      if (Platform.OS !== 'web') {
-        const source = new File(uri);
-        try {
-          if (source.size > 500_000)
-            throw new Error('الصورة كبيرة بعد التصغير. جرّب صورة تانية.');
-          const directory = new Directory(
-            Paths.document,
-            'service-photo-drafts',
-          );
-          directory.create({ idempotent: true, intermediates: true });
-          const destination = new File(
-            directory,
-            `${Date.now()}-${Math.random().toString(36).slice(2)}.jpg`,
-          );
-          await source.copy(destination);
-          if (!destination.exists || destination.size <= 0)
-            throw new Error('مش قادرين نحفظ الصورة المؤقتة. جرّب تاني.');
-          uri = destination.uri;
-        } finally {
-          try {
-            if (source.exists) source.delete();
-          } catch {}
-        }
-      }
-      if (
-        Platform.OS === 'web' &&
-        (await (await fetch(uri)).blob()).size > 500_000
-      )
-        throw new Error('الصورة كبيرة بعد التصغير. جرّب صورة تانية.');
-      preparedUri = uri;
-      await onChange({ action: 'replace', localUri: uri });
+      const existing = adding ? photoDraftUris(value) : [];
+      if (result.assets.length > limit)
+        throw new Error('أقصى عدد ٣ صور للخدمة.');
+      for (const asset of result.assets)
+        preparedUris.push(await preparePhoto(asset));
+      const uris = [...existing, ...preparedUris];
+      await onChange({
+        action: 'replace',
+        localUri: uris[0],
+        ...(uris.length > 1
+          ? { localUris: uris, photoCount: uris.length }
+          : {}),
+      });
     } catch (cause) {
-      if (preparedUri) deleteDraftPhoto(preparedUri);
+      preparedUris.forEach(deleteDraftPhoto);
       setError(
         cause instanceof Error
           ? cause.message
@@ -209,12 +225,12 @@ export function PhotoField({
         </View>
         <View style={styles.headerCopy}>
           <Text style={[styles.title, { color: colors.textPrimary }]}>
-            صورة المكان — اختياري
+            صور الخدمة — حتى ٣ صور
           </Text>
         </View>
       </View>
       <Text style={[styles.description, { color: colors.textSecondary }]}>
-        صورة واضحة لواجهة المحل أو مكان تقديم الخدمة بتساعد أهل البلد يعرفوه.
+        اختار حتى ٣ صور واضحة لواجهة المحل أو شغلك. أول صورة هي صورة الغلاف.
         تقدر تكمّل من غير صورة. تجنّب صور الناس والمعلومات الخاصة.
       </Text>
       {Platform.OS === 'web' ? (
@@ -228,7 +244,15 @@ export function PhotoField({
       value.uploaded &&
       value.candidateId &&
       !value.localUri ? (
-        <PrivatePhotoPreview candidateId={value.candidateId} />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {Array.from({ length: value.photoCount ?? 1 }, (_, index) => (
+            <PrivatePhotoPreview
+              key={index}
+              candidateId={value.candidateId!}
+              photoIndex={index}
+            />
+          ))}
+        </View>
       ) : null}
       {preview ? (
         <View style={[styles.previewWrap, { borderColor: colors.border }]}>
@@ -315,11 +339,75 @@ export function PhotoField({
           </Text>
         </View>
       )}
+      {(value.action === 'replace'
+        ? photoDraftUris(value)
+        : value.action === 'keep'
+          ? (approvedUrls ?? [])
+          : []
+      ).length > 1 ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {(value.action === 'replace'
+            ? photoDraftUris(value)
+            : (approvedUrls ?? [])
+          ).map((uri, index) => (
+            <View key={uri} style={{ width: 72, gap: 4 }}>
+              <Image
+                source={uri}
+                contentFit="cover"
+                cachePolicy={
+                  value.action === 'replace' ? 'none' : 'memory-disk'
+                }
+                style={{ width: 72, height: 72, borderRadius: 12 }}
+                accessibilityLabel={`صورة الخدمة ${index + 1}`}
+              />
+              <Text
+                style={{
+                  ...typography.caption,
+                  color: colors.primaryDark,
+                  textAlign: 'center',
+                }}
+              >
+                {index === 0 ? 'الغلاف' : `${index + 1}`}
+              </Text>
+              {value.action === 'replace' ? (
+                <ProviderAction
+                  title={`حذف ${index + 1}`}
+                  secondary
+                  disabled={disabled || picking}
+                  onPress={() => {
+                    const remaining = photoDraftUris(value).filter(
+                      (_, at) => at !== index,
+                    );
+                    void change(
+                      remaining.length
+                        ? {
+                            action: 'replace',
+                            localUri: remaining[0],
+                            ...(remaining.length > 1
+                              ? {
+                                  localUris: remaining,
+                                  photoCount: remaining.length,
+                                }
+                              : {}),
+                          }
+                        : { action: 'keep' },
+                    );
+                  }}
+                />
+              ) : null}
+            </View>
+          ))}
+        </View>
+      ) : null}
       {value.action !== 'keep' ? (
         <Text style={[styles.statusNotice, { color: colors.warning }]}>
           {value.action === 'remove'
-            ? 'طلب إزالة الصورة هيتراجع قبل النشر.'
-            : 'الصورة الجديدة هتظهر بعد الموافقة عليها.'}
+            ? (approvedUrls?.length ?? 1) > 1
+              ? 'طلب إزالة كل الصور هيتراجع قبل النشر.'
+              : 'طلب إزالة الصورة هيتراجع قبل النشر.'
+            : (value.photoCount ?? 1) > 1
+              ? 'الصور الجديدة هتظهر بعد الموافقة عليها.'
+              : 'الصورة الجديدة هتظهر بعد الموافقة عليها.'}
         </Text>
       ) : null}
       {progress !== undefined ? (
@@ -371,15 +459,27 @@ export function PhotoField({
       <ProviderAction
         title={
           picking
-            ? 'بنجهّز الصورة…'
+            ? 'بنجهّز الصور…'
             : preview
-              ? 'تغيير الصورة'
+              ? (value.photoCount ?? approvedUrls?.length ?? 1) > 1
+                ? 'تغيير الصور'
+                : 'تغيير الصورة'
               : 'اختيار صورة من المعرض'
         }
         secondary
         disabled={disabled || picking || !apiUrl || pendingPhotoReview}
         onPress={() => void pick()}
       />
+      {value.action === 'replace' &&
+      photoDraftUris(value).length > 0 &&
+      photoDraftUris(value).length < 3 ? (
+        <ProviderAction
+          title={`إضافة صور (${photoDraftUris(value).length}/٣)`}
+          secondary
+          disabled={disabled || picking || pendingPhotoReview}
+          onPress={() => void pick(true)}
+        />
+      ) : null}
       {value.action !== 'keep' ? (
         <ProviderAction
           title="كمّل من غير صورة جديدة"
@@ -390,7 +490,11 @@ export function PhotoField({
       ) : null}
       {approvedUrl && value.action !== 'remove' ? (
         <ProviderAction
-          title="طلب إزالة الصورة المنشورة"
+          title={
+            (approvedUrls?.length ?? 1) > 1
+              ? 'طلب إزالة كل الصور المنشورة'
+              : 'طلب إزالة الصورة المنشورة'
+          }
           destructive
           disabled={disabled || picking || pendingPhotoReview}
           onPress={() => void change({ action: 'remove' })}

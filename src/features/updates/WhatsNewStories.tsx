@@ -1,55 +1,80 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { fontFamily } from '../../theme/typography';
+import { markStorySeen, unseenStoryIds } from './storyHistory';
 
 // Enable only when previewing stories during development.
 export const ALWAYS_SHOW_WHATS_NEW = false;
-// Change this ID when publishing a new collection of updates.
-const RELEASE_ID = 'laboratories-and-admin-notes-v1';
-const SEEN_KEY = `directory.whats-new.${RELEASE_ID}`;
 
 const storyCatalog = [
   {
+    id: 'laboratories',
     enabled: true,
     image: require('../../../assets/images/updates/laboratories.png'),
     description:
       'تصنيف جديد لخدمتكم. الآن يمكنك بسهولة العثور على معامل التحاليل في منشأة العمار، ومعرفة مواقعها وطرق التواصل معها.',
   },
   {
-    // Keep this story ready for a later release.
-    enabled: false,
+    id: 'service-photos',
+    enabled: true,
     image: require('../../../assets/images/updates/service-photos.png'),
     description:
       'الآن يمكنك إضافة حتى ٣ صور لخدمتك. اعرض خدمتك بشكل أوضح وجذاب من خلال إضافة صور للخدمة أو مكان العمل أو أمثلة على عملك.',
   },
   {
+    id: 'admin-notes',
     enabled: true,
     image: require('../../../assets/images/updates/admin-notes.png'),
     description:
       'تابع ملاحظات الإدارة وطوّر خدمتك. استقبل ملاحظات الإدارة على خدمتك بشكل واضح، وحدّث البيانات المطلوبة بسهولة ليتم قبولها ونشرها.',
   },
+  {
+    id: 'service-status',
+    // Keep this story ready for a later release.
+    enabled: false,
+    image: require('../../../assets/images/updates/service-status.png'),
+    description:
+      'تابع حالة خدماتك أولًا بأول. استقبل إشعارات فورية عند قبول خدمتك أو رفضها أو طلب تعديل عليها، حتى تبقى دائمًا على اطلاع.',
+  },
+  {
+    id: 'photography-and-lawyers',
+    enabled: true,
+    image: require('../../../assets/images/updates/photography-and-lawyers.png'),
+    description:
+      'خدمات جديدة في التطبيق. أصبح الآن بإمكانك الوصول إلى خدمات قانونية وإدارية مثل المحاماة والضرائب والجوازات، بالإضافة إلى خدمات المناسبات والتصوير.',
+  },
 ];
-const stories = storyCatalog.filter((story) => story.enabled);
+const enabledStories = storyCatalog.filter((story) => story.enabled);
 
 export function WhatsNewStories({ ready }: { ready: boolean }) {
   const insets = useSafeAreaInsets();
   const [visible, setVisible] = useState(ALWAYS_SHOW_WHATS_NEW);
+  const [stories, setStories] = useState(
+    ALWAYS_SHOW_WHATS_NEW ? enabledStories : [],
+  );
   const [index, setIndex] = useState(0);
 
   useEffect(() => {
     if (!ready) return;
     let active = true;
     if (!ALWAYS_SHOW_WHATS_NEW) {
-      void AsyncStorage.getItem(SEEN_KEY)
-        .then((seen) => {
-          if (active && seen !== 'seen') setVisible(true);
+      void unseenStoryIds(enabledStories.map((story) => story.id))
+        .then((ids) => {
+          if (!active) return;
+          const unseen = enabledStories.filter((story) =>
+            ids.includes(story.id),
+          );
+          setStories(unseen);
+          setVisible(unseen.length > 0);
         })
         .catch(() => {
-          if (active) setVisible(true);
+          if (active) {
+            setStories(enabledStories);
+            setVisible(true);
+          }
         });
     }
     return () => {
@@ -57,13 +82,19 @@ export function WhatsNewStories({ ready }: { ready: boolean }) {
     };
   }, [ready]);
 
-  function dismiss() {
-    setVisible(false);
+  function rememberCurrentStory() {
     // Preview sessions must not consume the eventual once-only experience.
     if (!ALWAYS_SHOW_WHATS_NEW) {
-      void AsyncStorage.setItem(SEEN_KEY, 'seen').catch(() => {});
+      void markStorySeen(stories[index].id).catch(() => {});
     }
   }
+
+  function dismiss() {
+    rememberCurrentStory();
+    setVisible(false);
+  }
+
+  if (!stories[index]) return null;
 
   return (
     <Modal
@@ -90,7 +121,7 @@ export function WhatsNewStories({ ready }: { ready: boolean }) {
         >
           {stories.map((story, position) => (
             <View
-              key={story.description}
+              key={story.id}
               style={[
                 styles.segment,
                 position <= index && styles.segmentActive,
@@ -118,9 +149,13 @@ export function WhatsNewStories({ ready }: { ready: boolean }) {
         <View style={styles.footer}>
           <Pressable
             accessibilityRole="button"
-            onPress={() =>
-              index === stories.length - 1 ? dismiss() : setIndex(index + 1)
-            }
+            onPress={() => {
+              if (index === stories.length - 1) dismiss();
+              else {
+                rememberCurrentStory();
+                setIndex(index + 1);
+              }
+            }}
             style={({ pressed }) => [
               styles.primaryButton,
               pressed && styles.pressed,
@@ -133,7 +168,10 @@ export function WhatsNewStories({ ready }: { ready: boolean }) {
           {index > 0 ? (
             <Pressable
               accessibilityRole="button"
-              onPress={() => setIndex(index - 1)}
+              onPress={() => {
+                rememberCurrentStory();
+                setIndex(index - 1);
+              }}
               style={styles.textButton}
             >
               <Text style={styles.secondaryText}>السابق</Text>

@@ -64,3 +64,14 @@ Unit checks cover identifier validation, bounded bodies, JPEG dimension/type gat
 3. Deploy `firestore.rules` and the Worker with `UPLOADS_ENABLED="false"`.
 4. Set `EXPO_PUBLIC_PHOTO_API_URL` to the deployed HTTPS Worker URL and rebuild the native Expo development client (`expo-image`, `expo-image-picker`, `expo-image-manipulator`).
 5. Validate end-to-end on disposable services (owner isolation, concurrent edits/reviews, both moderation orders, restoration, deletion, and 90% gating) before enabling a small provider pilot.
+
+
+## Service photo galleries
+
+Services support up to three photos: one cover photo and two additional photos. New image selections replace the current gallery only after approval; old single-photo services and clients remain supported. The existing `placePhoto` metadata is the cover, with optional `placePhoto.gallery` containing the extra photos. No separate public photo collection query is needed.
+
+A reservation accepts `photoCount` from 1 to 3 (omitted means 1). Upload each JPEG sequentially to the existing candidate endpoint, using `?index=1` and `?index=2` after the cover. Only a fully uploaded batch can be submitted. The request's `photoChange.photoCount` must match the candidate. Private moderation previews use the same optional index, and the app waits for every preview to load before enabling approval.
+
+Gallery processing uses bounded fitting attempts to stay within the Workers Free external-request budget, retaining the 80 KB thumbnail and 300 KB detail limits. It tries the normal transformation first and a conservative fallback second. Three-photo approval uses at most 18 Cloudinary calls (37 total external calls including cold authentication and database operations; at most 41 if the final database transaction fails), below Workers Free’s 50-call limit. Each reservation consumes one quota attempt, up to 10 batches or 30 images per day. Single-photo fitting remains unchanged. The detail fallback preserves full framing at up to 800 pixels with JPEG quality 45. Cleanup includes every private source and public derivative, including partially failed galleries.
+
+Roll out in this order: deploy this Worker, deploy the updated Firestore rules, then distribute the compatible app update. An app-only update cannot enable gallery submissions against the old Worker/rules. This feature adds no native dependency, but the app update must still match the installed build's runtime.
