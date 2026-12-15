@@ -21,6 +21,7 @@ const ids = [
   'service-photos',
   'admin-notes',
   'photography-and-lawyers',
+  'private-ratings',
 ];
 beforeEach(async () => {
   await AsyncStorage.clear();
@@ -34,15 +35,18 @@ it('shows only photos and new categories for users who dismissed the original la
   expect(await unseenStoryIds(ids)).toEqual([
     'service-photos',
     'photography-and-lawyers',
+    'private-ratings',
   ]);
   await render(<WhatsNewStories ready />);
   await waitFor(() =>
-    expect(screen.getByLabelText('التحديث 1 من 2')).toBeTruthy(),
+    expect(screen.getByLabelText('التحديث 1 من 3')).toBeTruthy(),
   );
   expect(screen.getByLabelText(/الآن يمكنك إضافة حتى ٣ صور/)).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'التالي' }));
   expect(screen.getByLabelText(/خدمات جديدة في التطبيق/)).toBeTruthy();
   expect(screen.queryByLabelText(/تابع حالة خدماتك/)).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'التالي' }));
+  expect(screen.getByLabelText(/الآن يمكنك تقييم الخدمات/)).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'ابدأ الاستخدام' }));
   await waitFor(async () => expect(await unseenStoryIds(ids)).toEqual([]));
 });
@@ -55,10 +59,11 @@ it('shows the new categories without replaying earlier stories for users who saw
   expect(await unseenStoryIds(ids)).toEqual([
     'service-photos',
     'photography-and-lawyers',
+    'private-ratings',
   ]);
   await render(<WhatsNewStories ready />);
   await waitFor(() =>
-    expect(screen.getByLabelText('التحديث 1 من 2')).toBeTruthy(),
+    expect(screen.getByLabelText('التحديث 1 من 3')).toBeTruthy(),
   );
   expect(screen.getByLabelText(/الآن يمكنك إضافة حتى ٣ صور/)).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'التالي' }));
@@ -69,7 +74,7 @@ it('offers all active stories to new users and preserves unseen slides after an 
   expect(await unseenStoryIds(ids)).toEqual(ids);
   await render(<WhatsNewStories ready />);
   await waitFor(() =>
-    expect(screen.getByLabelText('التحديث 1 من 4')).toBeTruthy(),
+    expect(screen.getByLabelText('التحديث 1 من 5')).toBeTruthy(),
   );
   await fireEvent.press(screen.getByRole('button', { name: 'التالي' }));
   await fireEvent.press(screen.getByRole('button', { name: 'إغلاق' }));
@@ -77,6 +82,7 @@ it('offers all active stories to new users and preserves unseen slides after an 
     expect(await unseenStoryIds(ids)).toEqual([
       'admin-notes',
       'photography-and-lawyers',
+      'private-ratings',
     ]),
   );
 });
@@ -89,14 +95,18 @@ it('migrates the older photos release without hiding unrelated new stories', asy
   expect(await unseenStoryIds(ids)).toEqual([
     'admin-notes',
     'photography-and-lawyers',
+    'private-ratings',
   ]);
 });
 
 it('shows only the photo story when the other active stories were already seen', async () => {
   await Promise.all(
-    ['laboratories', 'admin-notes', 'photography-and-lawyers'].map(
-      markStorySeen,
-    ),
+    [
+      'laboratories',
+      'admin-notes',
+      'photography-and-lawyers',
+      'private-ratings',
+    ].map(markStorySeen),
   );
   await render(<WhatsNewStories ready />);
   await waitFor(() =>
@@ -112,4 +122,17 @@ it('tracks story IDs independently so future additions do not replay older ones'
   expect(await unseenStoryIds([...ids, 'future-update'])).toEqual([
     'future-update',
   ]);
+});
+
+it('shows only ratings once when all previous active stories were seen', async () => {
+  await Promise.all(
+    ids.filter((id) => id !== 'private-ratings').map(markStorySeen),
+  );
+  await render(<WhatsNewStories ready />);
+  await waitFor(() =>
+    expect(screen.getByLabelText('التحديث 1 من 1')).toBeTruthy(),
+  );
+  expect(screen.getByLabelText(/الآن يمكنك تقييم الخدمات/)).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'ابدأ الاستخدام' }));
+  await waitFor(async () => expect(await unseenStoryIds(ids)).toEqual([]));
 });

@@ -1,3 +1,4 @@
+import { handleReview, cleanupReviews } from './reviews.ts';
 import {
   authenticate,
   boundedBody,
@@ -965,6 +966,11 @@ async function usage(env: Env, store: Store) {
 }
 async function cleanupService(store: Store, cloud: Cloudinary, job: Doc) {
   const providerId = job.providerId ? id(job.providerId) : undefined;
+  if (providerId && job.reason !== 'unpublish') {
+    const provider = await store.get(`providers/${providerId}`);
+    const archive = activeArchive(await store.get(`archivedProviders/${providerId}`));
+    if (!provider && !archive) await cleanupReviews(store, 'serviceId', providerId);
+  }
   // A bounded batch is repeated hourly. Never mark an account batch complete while assets remain.
   const candidates = await store.list(
     'servicePhotos',
@@ -1368,6 +1374,8 @@ async function deleteAccount(
   )
     throw new HttpError(401, 'Recent login required');
 
+  await store.put(`reviewAccountLocks/${uid}`, { deleting: true });
+  await cleanupReviews(store, 'authorId', uid);
   const PAGE_SIZE = 50;
   const REQUEST_PAGE_SIZE = 40;
   const [
@@ -1494,6 +1502,11 @@ async function deleteAccount(
   const commit1Writes: any[] = [];
   if (assetsToDestroy.length > 0) {
     queue(store, commit1Writes, assetsToDestroy, 'account-delete');
+  }
+  for (const service of [...providersToDelete, ...archivedProviders]) {
+    commit1Writes.push(store.write(`photoServiceCleanupJobs/reviews-${id(service.id)}`, {
+      providerId: service.id, ownerId: uid, reason: 'delete', state: 'pending', createdAt: now(),
+    }));
   }
   for (const provider of providersToDelete) {
     commit1Writes.push(store.deleteWrite(`providers/${id(provider.id)}`));
@@ -1689,7 +1702,11 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     const user = await authenticate(request, env),
       store = new Store(env);
     let result: unknown;
-    if (path === '/v1/account' && request.method === 'DELETE')
+    if (/^\/v1\/services\/[A-Za-z0-9_-]+\/review$/.test(path))
+      result = await handleReview(request, store, user, path.split('/')[3]);
+    else if (/^\/v1\/reviews\/[A-Za-z0-9_-]+$/.test(path))
+      result = await handleReview(request, store, user, undefined, path.split('/')[3]);
+    else if (path === '/v1/account' && request.method === 'DELETE')
       result = await deleteAccount(env, store, user);
     else if (
       request.method === 'DELETE' &&

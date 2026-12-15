@@ -307,6 +307,7 @@ function AdminDashboard() {
       <FlatList
         ListHeaderComponent={
           <View style={styles.top}>
+            <ProviderAction title="تقييمات الخدمات" onPress={() => router.push('/admin/reviews')} />
             <ProviderAction
               title="إضافة خدمة جديدة"
               onPress={() =>

@@ -193,13 +193,30 @@ service cloud.firestore {
         && getAfter(claimPath).data.status == 'approved'
         && getAfter(claimPath).data.reviewedAt == request.time;
     }
+    function validRatingTotals(providerId, data) {
+      let summary = /databases/$(database)/documents/reviewSummaries/$(providerId);
+      return exists(summary)
+        ? data.get('ratingCount',0) == get(summary).data.ratingCount && data.get('ratingSum',0) == get(summary).data.ratingSum
+        : data.get('ratingCount',0) == 0 && data.get('ratingSum',0) == 0;
+    }
+    match /serviceReviews/{reviewId} {
+      allow read: if admin() || (signedIn() && resource.data.authorId == request.auth.uid);
+      allow write: if false;
+    }
+    match /publishedReviews/{reviewId} {
+      allow read: if exists(/databases/$(database)/documents/providers/$(resource.data.serviceId));
+      allow write: if false;
+    }
+    match /reviewSummaries/{serviceId} { allow read, write: if false; }
     match /providers/{providerId} {
       allow read: if true;
       allow create: if admin() && noLegacyArea(request.resource.data)
         && (!('claimable' in request.resource.data) || request.resource.data.claimable is bool)
+        && validRatingTotals(providerId, request.resource.data)
         && validProviderPhotoWrite(providerId, request.resource.data, null);
       allow delete: if admin();
       allow update: if noLegacyArea(request.resource.data)
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['ratingCount','ratingSum'])
         && ((admin() && request.resource.data.ownerId == resource.data.ownerId
             && (!('claimable' in request.resource.data) || request.resource.data.claimable is bool)
             && validProviderPhotoWrite(providerId, request.resource.data, resource.data))
@@ -240,7 +257,7 @@ service cloud.firestore {
     }
     function validArchive(data) {
       return data.keys().hasAll(['displayName', 'categoryId', 'serviceTitle', 'description', 'phone', 'address', 'ownerId', 'publishedAt', 'archiveStatus', 'unpublishReason', 'unpublishedAt', 'unpublishedBy'])
-        && data.keys().hasOnly(['displayName', 'categoryId', 'serviceTitle', 'description', 'phone', 'whatsapp', 'address', 'location', 'ownerId', 'publishedAt', 'archiveStatus', 'unpublishReason', 'unpublishedAt', 'unpublishedBy', 'restoredAt', 'restoredBy','serviceMode','weeklyHours','placePhoto','claimable'])
+        && data.keys().hasOnly(['displayName', 'categoryId', 'serviceTitle', 'description', 'phone', 'whatsapp', 'address', 'location', 'ownerId', 'publishedAt', 'archiveStatus', 'unpublishReason', 'unpublishedAt', 'unpublishedBy', 'restoredAt', 'restoredBy','serviceMode','weeklyHours','placePhoto','claimable','ratingCount','ratingSum'])
         && (!('claimable' in data) || data.claimable is bool)
         && validApprovedPhoto(data.get('placePhoto',null))
         && documentId(data.ownerId) && documentId(data.categoryId)
@@ -257,14 +274,14 @@ service cloud.firestore {
     match /archivedProviders/{providerId} {
       allow get: if admin() || (signedIn() && (!exists(/databases/$(database)/documents/archivedProviders/$(providerId)) || owned(resource.data.ownerId)));
       allow list: if admin() || owned(resource.data.ownerId);
-      allow create: if admin() && validArchive(request.resource.data)
+      allow create: if admin() && validRatingTotals(providerId, request.resource.data) && validArchive(request.resource.data)
         && request.resource.data.archiveStatus == 'unpublished'
         && request.resource.data.unpublishedAt == request.time
         && request.resource.data.unpublishedBy == request.auth.uid
         && archiveAvailabilityMatchesPublication(request.resource.data,providerId)
         && get(/databases/$(database)/documents/providers/$(providerId)).data.ownerId == request.resource.data.ownerId
         && !existsAfter(/databases/$(database)/documents/providers/$(providerId));
-      allow update: if admin() && validArchive(request.resource.data)
+      allow update: if admin() && validRatingTotals(providerId, request.resource.data) && validArchive(request.resource.data)
         && noLegacyArea(request.resource.data)
         && request.resource.data.ownerId == resource.data.ownerId
         && ((request.resource.data.archiveStatus == 'unpublished'

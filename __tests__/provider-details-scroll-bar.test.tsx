@@ -1,3 +1,4 @@
+// Reviews have their own authenticated/query integration coverage.
 import {
   afterEach,
   beforeEach,
@@ -13,6 +14,7 @@ import ProviderDetailsScreen from '../src/app/provider/[id]';
 import type { ServiceProvider } from '../src/features/discovery/types';
 import { providers } from './fixtures/providers';
 import { act, fireEvent, render, screen, waitFor } from './helpers/render';
+jest.mock('../src/features/reviews/ServiceReviews', () => ({ ServiceReviews: () => null }));
 
 const mockProvider: ServiceProvider = {
   ...providers[0],

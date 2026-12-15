@@ -74,6 +74,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let active = true;
     let version = 0;
     let previousUid = auth.currentUser?.uid;
+    const clearReviewCache = () => {
+      void queryClient.cancelQueries({ queryKey: ['reviews'] });
+      void queryClient.cancelQueries({ queryKey: ['admin', 'reviews'] });
+      queryClient.removeQueries({ queryKey: ['reviews'] });
+      queryClient.removeQueries({ queryKey: ['admin', 'reviews'] });
+    };
     const clearPreviousDrafts = (nextUid?: string) => {
       if (previousUid && previousUid !== nextUid) {
         void clearUserDrafts(previousUid).catch(() => {
@@ -89,6 +95,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       auth,
       (nextUser) => {
         const currentVersion = ++version;
+        if (previousUid !== nextUser?.uid) clearReviewCache();
         clearPreviousDrafts(nextUser?.uid);
         setUser(nextUser);
         setIsAdmin(false);
@@ -113,6 +120,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       (cause) => {
         if (active) {
           version += 1;
+          clearReviewCache();
           clearPreviousDrafts();
           setUser(null);
           setIsAdmin(false);

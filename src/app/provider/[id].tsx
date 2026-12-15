@@ -1,3 +1,4 @@
+import { ServiceReviews } from '../../features/reviews/ServiceReviews';
 import { ServiceDetailsPhoto } from '../../features/provider/ServiceDetailsPhoto';
 import { categoryImages } from '../../features/discovery/data/categoryImages';
 import { ServiceWorkingHours } from '../../features/availability/ServiceWorkingHours';
@@ -439,6 +440,7 @@ export default function ProviderDetailsScreen() {
               </View>
             </View>
 
+            <ServiceReviews key={`reviews-${provider.id}`} provider={provider} />
             <ServiceWorkingHours key={provider.id} value={provider} />
             {description ? (
               <ServiceDetailsSection

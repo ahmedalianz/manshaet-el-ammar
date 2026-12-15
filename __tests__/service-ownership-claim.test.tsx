@@ -1,3 +1,4 @@
+// Reviews have their own authenticated/query integration coverage.
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen, waitFor, within } from './helpers/render';
 import { FeedbackProvider } from '../src/components/ui/Feedback';
@@ -26,6 +27,7 @@ import type {
 } from '../src/features/provider/types';
 import type { ServiceProvider } from '../src/features/discovery/types';
 import { categories } from '../src/features/discovery/data/categories';
+jest.mock('../src/features/reviews/ServiceReviews', () => ({ ServiceReviews: () => null }));
 
 const mockFirestoreData = new Map<string, Record<string, unknown>>();
 const mockFirestoreWrites: {

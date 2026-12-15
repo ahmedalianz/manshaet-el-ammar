@@ -1,3 +1,4 @@
+// Reviews have their own authenticated/query integration coverage.
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, waitFor } from '@testing-library/react-native';
 import { fireEvent, render, screen } from './helpers/render';
@@ -7,6 +8,7 @@ import * as Clipboard from 'expo-clipboard';
 import ProviderDetails from '../src/app/provider/[id]';
 import { FeedbackProvider } from '../src/components/ui/Feedback';
 import { providers as mockProviders } from './fixtures/providers';
+jest.mock('../src/features/reviews/ServiceReviews', () => ({ ServiceReviews: () => null }));
 const mockProvider = {
   ...mockProviders[0],
   phone: '01012345678',

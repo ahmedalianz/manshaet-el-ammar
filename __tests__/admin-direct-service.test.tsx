@@ -1,3 +1,4 @@
+// Reviews have their own authenticated/query integration coverage.
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { waitFor, fireEvent, render, screen } from './helpers/render';
@@ -21,6 +22,7 @@ import type {
   ServiceRequest,
   ServiceValues,
 } from '../src/features/provider/types';
+jest.mock('../src/features/reviews/ServiceReviews', () => ({ ServiceReviews: () => null }));
 
 let mockParams: Record<string, string> = {};
 const mockSaveAdminService =

@@ -1,3 +1,4 @@
+// Reviews have their own authenticated/query integration coverage.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
@@ -38,6 +39,7 @@ import {
   RecoverServicePhotoAction,
 } from '../src/features/admin/AdminPhotoReview';
 import ProviderDetailsScreen from '../src/app/provider/[id]';
+jest.mock('../src/features/reviews/ServiceReviews', () => ({ ServiceReviews: () => null }));
 
 const mockPush = jest.fn();
 const mockReplace = jest.fn();

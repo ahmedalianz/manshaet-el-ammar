@@ -1,3 +1,4 @@
+import { RatingSummary } from '../../reviews/ReviewUi';
 import Svg, { Path } from 'react-native-svg';
 import { ApprovedPhoto } from '../../photos/ApprovedPhoto';
 import { FavoriteButton } from '../../local/FavoriteButton';
@@ -97,6 +98,7 @@ export function ProviderCard({
               <Text numberOfLines={1} style={styles.serviceTitle}>
                 {provider.serviceTitle}
               </Text>
+              <RatingSummary provider={provider} />
               {displayLocation ? (
                 <View style={styles.addressRow}>
                   <MaterialCommunityIcons
@@ -247,6 +249,7 @@ export function ProviderCard({
               >
                 {provider.serviceTitle}
               </Text>
+              <RatingSummary provider={provider} />
               {displayLocation ? (
                 <View style={styles.addressRow}>
                   <MaterialCommunityIcons

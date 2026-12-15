@@ -668,3 +668,17 @@ describe('private correction requests', () => {
     expect(mockWrites).toHaveLength(0);
   });
 });
+
+it('preserves approved rating totals when archiving a service', async () => {
+  mockData.set('providers/p1', {
+    ...values,
+    ownerId: 'owner',
+    publishedAt: 'old-time',
+    ratingSum: 9,
+    ratingCount: 2,
+  });
+  await unpublishProvider(db, 'admin', 'p1', 'راجع البيانات');
+  expect(
+    mockWrites.find((w) => w.path === 'archivedProviders/p1')?.data,
+  ).toMatchObject({ ratingSum: 9, ratingCount: 2 });
+});

@@ -28,6 +28,8 @@ export type PlacePhoto = {
   height: number;
 };
 export type ServiceProvider = Availability & {
+  ratingCount?: number;
+  ratingSum?: number;
   placePhoto?: PlacePhoto;
   updatedAt?: string;
   lastConfirmedAt?: string;

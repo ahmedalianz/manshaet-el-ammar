@@ -46,6 +46,13 @@ const storyCatalog = [
     description:
       'خدمات جديدة في التطبيق. أصبح الآن بإمكانك الوصول إلى خدمات قانونية وإدارية مثل المحاماة والضرائب والجوازات، بالإضافة إلى خدمات المناسبات والتصوير.',
   },
+  {
+    id: 'private-ratings',
+    enabled: true,
+    image: require('../../../assets/images/updates/private-ratings.png'),
+    description:
+      'الآن يمكنك تقييم الخدمات بكل حرية وخصوصية. شارك رأيك في الخدمات التي حصلت عليها وساعد الآخرين في اختيار الأفضل دون ظهور اسمك أو أي بيانات شخصية.',
+  },
 ];
 const enabledStories = storyCatalog.filter((story) => story.enabled);
 

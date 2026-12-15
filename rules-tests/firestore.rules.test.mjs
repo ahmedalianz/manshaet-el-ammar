@@ -13,6 +13,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  getCountFromServer,
   limit,
   orderBy,
   query,
@@ -2022,5 +2023,41 @@ describe('private correction replies', () => {
       },
     });
     await assertFails(sendReply(ownerDb()));
+  });
+});
+
+describe('anonymous service review privacy', () => {
+  beforeEach(async () => {
+    await seed({
+      'providers/review-shop': values({ownerId:'provider',publishedAt:yesterday}),
+      'serviceReviews/private-review': {authorId:'owner',serviceId:'review-shop',authorEmail:'private@example.com',status:'pending'},
+      'publishedReviews/opaque-review': {serviceId:'review-shop',rating:4,comment:'جيد',publishedAt:'2026-12-15T00:00:00.000Z'},
+      'reviewSummaries/review-shop': {ratingCount:1,ratingSum:4},
+    });
+  });
+  it('allows private reads only for the author or admin', async () => {
+    await assertSucceeds(getDoc(doc(ownerDb(),'serviceReviews/private-review')));
+    await assertSucceeds(getDoc(doc(adminDb(),'serviceReviews/private-review')));
+    await assertFails(getDoc(doc(strangerDb(),'serviceReviews/private-review')));
+    await assertFails(getDoc(doc(guestDb(),'serviceReviews/private-review')));
+    const provider = environment.authenticatedContext('provider').firestore();
+    await assertFails(getDoc(doc(provider,'serviceReviews/private-review')));
+  });
+  it('supports scoped public pagination and hides archived service reviews', async () => {
+    const reviews = query(collection(guestDb(),'publishedReviews'),where('serviceId','==','review-shop'),orderBy('publishedAt','desc'),orderBy('__name__','desc'),limit(10));
+    await assertSucceeds(getDocs(reviews));
+    const count = await assertSucceeds(getCountFromServer(query(collection(guestDb(), 'publishedReviews'), where('serviceId', '==', 'review-shop'), where('rating', '==', 4))));
+    assert.equal(count.data().count, 1);
+    await assertFails(getDocs(collection(guestDb(),'serviceReviews')));
+    await environment.withSecurityRulesDisabled(c => deleteDoc(doc(c.firestore(),'providers/review-shop')));
+    await assertFails(getDocs(reviews));
+  });
+  it('denies direct review writes and forged aggregate updates, including admins', async () => {
+    for (const db of [ownerDb(), strangerDb(), guestDb(), adminDb()]) {
+      await assertFails(setDoc(doc(db,'serviceReviews/forged'),{authorId:'owner',rating:5}));
+      await assertFails(setDoc(doc(db,'publishedReviews/forged'),{serviceId:'review-shop',rating:5}));
+      await assertFails(updateDoc(doc(db,'providers/review-shop'),{ratingSum:500,ratingCount:100}));
+      await assertFails(updateDoc(doc(db,'reviewSummaries/review-shop'),{ratingSum:500}));
+    }
   });
 });

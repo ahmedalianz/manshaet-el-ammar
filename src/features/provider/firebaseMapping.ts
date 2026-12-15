@@ -216,6 +216,7 @@ export function mapProvider(id: string, value: unknown): ServiceProvider {
     ...fields,
     id,
     status: 'approved',
+    ...(typeof data.ratingCount === 'number' && Number.isInteger(data.ratingCount) && data.ratingCount > 0 && typeof data.ratingSum === 'number' ? { ratingCount: data.ratingCount, ratingSum: data.ratingSum } : {}),
     dataSource: 'firestore',
     publicationStatus: 'published',
     ...(data.placePhoto ? { placePhoto: mapPlacePhoto(data.placePhoto) } : {}),

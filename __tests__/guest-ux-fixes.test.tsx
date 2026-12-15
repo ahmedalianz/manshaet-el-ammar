@@ -1,3 +1,4 @@
+// Reviews have their own authenticated/query integration coverage.
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import * as ReactNative from 'react-native';
 import { router } from 'expo-router';
@@ -11,6 +12,7 @@ import {
 } from '../src/features/discovery/data/categories';
 import { providers } from './fixtures/providers';
 import type { ServiceProvider } from '../src/features/discovery/types';
+jest.mock('../src/features/reviews/ServiceReviews', () => ({ ServiceReviews: () => null }));
 
 const originalWindow = ReactNative.Dimensions.get('window');
 const originalScreen = ReactNative.Dimensions.get('screen');

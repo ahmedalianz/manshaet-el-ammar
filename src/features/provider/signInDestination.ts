@@ -12,6 +12,12 @@ export function signInDestination(
       pathname: '/provider/report/[id]',
       params: { id: providerId },
     } as const;
+  if (
+    next === 'review' &&
+    typeof providerId === 'string' &&
+    /^[A-Za-z0-9_-]{1,128}$/.test(providerId)
+  )
+    return { pathname: '/provider/[id]', params: { id: providerId } } as const;
   if (next === 'support') return '/support' as const;
   if (next === 'deletion') return '/info/deletion' as const;
   if (admin) return '/admin' as const;

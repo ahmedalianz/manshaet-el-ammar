@@ -177,6 +177,7 @@ export async function reviewRequest(
       }
       transaction.set(providerRef, {
         ...publicValues,
+        ...ratingProjection(provider.exists() ? provider.data() : archive.data() ?? {}),
         ...(provider.exists()
           ? provider.data().placePhoto
             ? { placePhoto: provider.data().placePhoto }
@@ -284,6 +285,7 @@ export async function unpublishProvider(
     const pending = pendingRef ? await transaction.get(pendingRef) : null;
     transaction.set(reference(db, 'archivedProviders', id), {
       ...publicProjection(data),
+      ...ratingProjection(data),
       ...(data.claimable !== undefined
         ? { claimable: Boolean(data.claimable) }
         : {}),
@@ -311,6 +313,9 @@ export async function unpublishProvider(
     });
     transaction.delete(ref);
   });
+}
+function ratingProjection(source: Record<string, unknown>) {
+  return source.ratingCount !== undefined ? { ratingCount: source.ratingCount, ratingSum: source.ratingSum ?? 0 } : {};
 }
 // Rebuild only the validated public projection, never moderation metadata.
 function publicProjection(source: Record<string, unknown>) {
@@ -376,6 +381,7 @@ export async function restoreProvider(
     delete (projection as { placePhoto?: unknown }).placePhoto;
     transaction.set(providerRef, {
       ...projection,
+      ...ratingProjection(data),
       ...(data.claimable !== undefined
         ? { claimable: Boolean(data.claimable) }
         : {}),
@@ -580,6 +586,7 @@ export async function saveAdminProvider(
         const current = provider.data();
         transaction.set(providerRef, {
           ...publicValues,
+          ...ratingProjection(current),
           ...(current.placePhoto ? { placePhoto: current.placePhoto } : {}),
           ...(current.location ? { location: current.location } : {}),
           ...(current.lastConfirmedAt
@@ -608,6 +615,7 @@ export async function saveAdminProvider(
       const current = provider.data();
       transaction.set(providerRef, {
         ...publicValues,
+        ...ratingProjection(current),
         ...(current.placePhoto && !removePhotoInline
           ? { placePhoto: current.placePhoto }
           : {}),
@@ -632,6 +640,7 @@ export async function saveAdminProvider(
       const current = archive.data();
       transaction.set(archiveRef, {
         ...publicValues,
+        ...ratingProjection(current),
         ...(current.placePhoto && !removePhotoInline
           ? { placePhoto: current.placePhoto }
           : {}),

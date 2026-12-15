@@ -50,6 +50,7 @@ export async function authenticate(request: Request, env: Env) {
       uid: payload.sub,
       admin: payload.admin === true,
       authTime: payload.auth_time,
+      email: typeof payload.email === 'string' ? payload.email : '',
     };
   } catch {
     throw new HttpError(401, 'Invalid or expired authentication');
