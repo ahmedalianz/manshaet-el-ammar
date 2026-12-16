@@ -106,6 +106,9 @@ describe('atomic Firebase moderation', () => {
         ownerId: 'owner',
         displayName: 'أحمد',
         publishedAt: 'server-time',
+        ratingCount: 0,
+        ratingSum: 0,
+        ratingAverage: 0,
       },
     });
     expect(mockWrites[0].data).not.toHaveProperty('privateSecret');
@@ -300,6 +303,10 @@ describe('unpublished recovery', () => {
     expect(publication.data).toMatchObject({
       ownerId: 'owner',
       phone: values.phone,
+      publishedAt: 'server-time',
+      ratingCount: 0,
+      ratingSum: 0,
+      ratingAverage: 0,
     });
     expect(publication.data).not.toHaveProperty('unpublishReason');
     expect(publication.data).not.toHaveProperty('privateSecret');
@@ -388,6 +395,10 @@ describe('admin unlimited creation and direct editing of any service', () => {
           data: expect.objectContaining({
             ownerId: 'admin',
             serviceTitle: `سباك ${i}`,
+            publishedAt: 'server-time',
+            ratingCount: 0,
+            ratingSum: 0,
+            ratingAverage: 0,
           }),
         },
       ]);
@@ -681,5 +692,5 @@ it('preserves approved rating totals when archiving a service', async () => {
   await unpublishProvider(db, 'admin', 'p1', 'راجع البيانات');
   expect(
     mockWrites.find((w) => w.path === 'archivedProviders/p1')?.data,
-  ).toMatchObject({ ratingSum: 9, ratingCount: 2 });
+  ).toMatchObject({ ratingSum: 9, ratingCount: 2, ratingAverage: 4.5 });
 });

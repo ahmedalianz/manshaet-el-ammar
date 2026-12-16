@@ -193,6 +193,16 @@ service cloud.firestore {
         && getAfter(claimPath).data.status == 'approved'
         && getAfter(claimPath).data.reviewedAt == request.time;
     }
+    // Every published/restored service must participate in the ordered public query.
+    function validProviderRanking(data) {
+      return data.keys().hasAll(['publishedAt', 'ratingCount', 'ratingSum', 'ratingAverage'])
+        && data.publishedAt is timestamp
+        && data.ratingCount is int && data.ratingCount >= 0
+        && data.ratingSum is int && data.ratingSum >= data.ratingCount
+        && data.ratingSum <= data.ratingCount * 5
+        && data.ratingAverage is number
+        && data.ratingAverage == (data.ratingCount > 0 ? data.ratingSum / data.ratingCount : 0);
+    }
     function validRatingTotals(providerId, data) {
       let summary = /databases/$(database)/documents/reviewSummaries/$(providerId);
       return data.get('ratingAverage',0) == (data.get('ratingCount',0) > 0 ? data.get('ratingSum',0) / data.ratingCount : 0)
@@ -212,11 +222,13 @@ service cloud.firestore {
     match /providers/{providerId} {
       allow read: if true;
       allow create: if admin() && noLegacyArea(request.resource.data)
+        && validProviderRanking(request.resource.data)
         && (!('claimable' in request.resource.data) || request.resource.data.claimable is bool)
         && validRatingTotals(providerId, request.resource.data)
         && validProviderPhotoWrite(providerId, request.resource.data, null);
       allow delete: if admin();
       allow update: if noLegacyArea(request.resource.data)
+        && validProviderRanking(request.resource.data)
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['ratingCount','ratingSum','ratingAverage'])
         && ((admin() && request.resource.data.ownerId == resource.data.ownerId
             && (!('claimable' in request.resource.data) || request.resource.data.claimable is bool)
@@ -257,7 +269,8 @@ service cloud.firestore {
               && data.placePhoto == get(/databases/$(database)/documents/serviceRequests/$(get(/databases/$(database)/documents/requestSlots/$(providerId)).data.requestId)).data.get('approvedPlacePhoto', null))));
     }
     function validArchive(data) {
-      return data.keys().hasAll(['displayName', 'categoryId', 'serviceTitle', 'description', 'phone', 'address', 'ownerId', 'publishedAt', 'archiveStatus', 'unpublishReason', 'unpublishedAt', 'unpublishedBy'])
+      return validProviderRanking(data)
+        && data.keys().hasAll(['displayName', 'categoryId', 'serviceTitle', 'description', 'phone', 'address', 'ownerId', 'publishedAt', 'archiveStatus', 'unpublishReason', 'unpublishedAt', 'unpublishedBy'])
         && data.keys().hasOnly(['displayName', 'categoryId', 'serviceTitle', 'description', 'phone', 'whatsapp', 'address', 'location', 'ownerId', 'publishedAt', 'archiveStatus', 'unpublishReason', 'unpublishedAt', 'unpublishedBy', 'restoredAt', 'restoredBy','serviceMode','weeklyHours','placePhoto','claimable','ratingCount','ratingSum','ratingAverage'])
         && (!('claimable' in data) || data.claimable is bool)
         && validApprovedPhoto(data.get('placePhoto',null))

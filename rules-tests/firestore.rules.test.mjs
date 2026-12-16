@@ -10,6 +10,7 @@ import {
   Timestamp,
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -45,6 +46,7 @@ const values = (extra = {}) => ({
   address: 'شارع المدرسة، بجوار المسجد',
   ...extra,
 });
+const rankingDefaults = { ratingCount: 0, ratingSum: 0, ratingAverage: 0 };
 const requestData = (extra = {}) => ({
   ownerId: 'owner',
   providerId: 'new-service',
@@ -110,7 +112,9 @@ async function seed(records) {
     const db = context.firestore();
     const batch = writeBatch(db);
     for (const [path, data] of Object.entries(records))
-      batch.set(doc(db, path), data);
+      batch.set(doc(db, path), /^(providers|archivedProviders)\//.test(path)
+        ? { ...rankingDefaults, ratingAverage: data.ratingCount ? data.ratingSum / data.ratingCount : 0, ...data }
+        : data);
     await batch.commit();
   });
 }
@@ -393,6 +397,7 @@ describe('profiles and custom admin claims', () => {
     );
     await assertSucceeds(
       setDoc(doc(db, 'providers/pending-service'), {
+        ...rankingDefaults,
         ...values(),
         ownerId: 'owner',
         publishedAt: serverTimestamp(),
@@ -513,6 +518,7 @@ describe('immutable submissions and atomic request slots', () => {
     );
     await assertFails(
       setDoc(doc(ownerDb(), 'providers/direct'), {
+        ...rankingDefaults,
         ...values(),
         ownerId: 'owner',
       }),
@@ -853,6 +859,7 @@ describe('service validation and authenticated reporting', () => {
     await assertFails(getDoc(doc(adminDb(), 'unknown/example')));
     await assertFails(
       setDoc(doc(adminDb(), 'providers/owned-service/private/example'), {
+        ...rankingDefaults,
         secret: true,
       }),
     );
@@ -873,6 +880,7 @@ describe('unlimited provider submissions', () => {
 
 describe('private unpublished recovery archive', () => {
   const archived = () => ({
+    ...rankingDefaults,
     ...values(),
     weeklyHours: Object.fromEntries(
       ['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri'].map((day) => [
@@ -1347,6 +1355,7 @@ describe('photo archive integrity', () => {
     height: 960,
   };
   const archive = () => ({
+    ...rankingDefaults,
     ...values(),
     ownerId: 'owner',
     publishedAt: yesterday,
@@ -1379,6 +1388,7 @@ describe('photo archive integrity', () => {
     await assertSucceeds(unpublish(photo));
     const batch = writeBatch(db);
     batch.set(doc(db, 'providers/photo-service'), {
+      ...rankingDefaults,
       ...values(),
       ownerId: 'owner',
       publishedAt: serverTimestamp(),
@@ -1393,11 +1403,33 @@ describe('photo archive integrity', () => {
 });
 
 describe('admin unlimited creation and direct editing of any service', () => {
+  it('rejects publication missing any public-list ordering field', async () => {
+    const complete = { ...values(), ownerId: 'admin-user', publishedAt: serverTimestamp(), ratingCount: 0, ratingSum: 0, ratingAverage: 0 };
+    for (const field of ['publishedAt', 'ratingCount', 'ratingSum', 'ratingAverage']) {
+      const incomplete = { ...complete };
+      delete incomplete[field];
+      await assertFails(setDoc(doc(adminDb(), `providers/missing-${field}`), incomplete));
+    }
+    await assertSucceeds(setDoc(doc(adminDb(), 'providers/complete-ranking'), complete));
+    for (const field of ['publishedAt', 'ratingCount', 'ratingSum', 'ratingAverage']) {
+      await assertFails(updateDoc(doc(adminDb(), 'providers/complete-ranking'), { [field]: deleteField() }));
+    }
+  });
+  it('does not approve a request if its publication omits required ranking fields', async () => {
+    const db = adminDb();
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'serviceRequests/owned-pending'), { status: 'approved', reviewedBy: 'admin-user', reviewedAt: serverTimestamp() });
+    batch.set(doc(db, 'providers/pending-service'), { ...values(), ownerId: 'owner', publishedAt: serverTimestamp() });
+    await assertFails(batch.commit());
+    assert.equal((await getDoc(doc(db, 'serviceRequests/owned-pending'))).data().status, 'pending');
+    assert.equal((await getDoc(doc(db, 'providers/pending-service'))).exists(), false);
+  });
   it('allows an admin to create more than 3 services directly', async () => {
     const db = adminDb();
     for (let i = 1; i <= 5; i++) {
       await assertSucceeds(
         setDoc(doc(db, `providers/admin-direct-${i}`), {
+          ...rankingDefaults,
           ...values({ serviceTitle: `خدمة مشرف ${i}` }),
           ownerId: 'admin-user',
           publishedAt: serverTimestamp(),
@@ -1446,6 +1478,7 @@ describe('admin unlimited creation and direct editing of any service', () => {
     const db = adminDb();
     await assertSucceeds(
       setDoc(doc(db, 'archivedProviders/hidden-foreign'), {
+        ...rankingDefaults,
         ...values({ serviceTitle: 'تعديل أرشيف من المشرف' }),
         ownerId: 'stranger',
         publishedAt: yesterday,
@@ -1457,6 +1490,7 @@ describe('admin unlimited creation and direct editing of any service', () => {
     );
     await assertFails(
       setDoc(doc(db, 'archivedProviders/hidden-foreign'), {
+        ...rankingDefaults,
         ...values(),
         ownerId: 'admin-user',
         publishedAt: yesterday,
@@ -1497,6 +1531,7 @@ describe('photo provenance and server-managed field protection', () => {
     const db = adminDb();
     await assertFails(
       setDoc(doc(db, 'providers/forged-photo'), {
+        ...rankingDefaults,
         ...values(),
         ownerId: 'owner',
         publishedAt: serverTimestamp(),
@@ -1520,6 +1555,7 @@ describe('photo provenance and server-managed field protection', () => {
     });
     await assertSucceeds(
       setDoc(doc(db, 'providers/approved-photo-service'), {
+        ...rankingDefaults,
         ...values(),
         ownerId: 'owner',
         publishedAt: serverTimestamp(),
@@ -1529,6 +1565,7 @@ describe('photo provenance and server-managed field protection', () => {
     );
     await assertSucceeds(
       setDoc(doc(db, 'providers/approved-photo-service'), {
+        ...rankingDefaults,
         ...values({ serviceTitle: 'تحديث النص فقط' }),
         ownerId: 'owner',
         publishedAt: yesterday,
@@ -1572,6 +1609,7 @@ describe('photo provenance and server-managed field protection', () => {
         },
       });
       const write = setDoc(doc(adminDb(), `providers/${providerId}`), {
+        ...rankingDefaults,
         ...values(),
         ownerId: 'owner',
         publishedAt: serverTimestamp(),
@@ -2075,6 +2113,8 @@ it('orders all service pages by approved average, then count, retaining unrated 
   const first = await getDocs(query(base,limit(20)));
   assert.deepEqual(first.docs.slice(0,3).map(d=>d.id),['old-high','new-high','many-low']);
   const next = await getDocs(query(base,startAfter(first.docs.at(-1)),limit(20)));
-  assert.equal(first.size+next.size,26);
-  assert.equal(new Set([...first.docs,...next.docs].map(d=>d.id)).size,26);
+  assert.equal(first.size+next.size,28);
+  const returnedIds = new Set([...first.docs,...next.docs].map(d=>d.id));
+  assert.equal(returnedIds.size,28);
+  assert.ok(returnedIds.has('owned-service') && returnedIds.has('other-service'));
 });
