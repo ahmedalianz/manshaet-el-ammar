@@ -52,6 +52,7 @@ describe('Android store configuration guardrails', () => {
             android: {
               enableMinifyInReleaseBuilds: true,
               enableShrinkResourcesInReleaseBuilds: true,
+              buildReactNativeFromSource: true,
             },
           },
         ],

@@ -1,6 +1,7 @@
 import { MotionPressable as Pressable } from '../../components/ui/Motion';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { ProviderReplyPreview } from '../../features/admin/ProviderReply';
 import { useState, type ComponentProps } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 import {
@@ -79,6 +80,10 @@ function AdminDashboard() {
   const [activeTab, setActiveTab] = useState<AdminTab>('requests');
   const [query, setQuery] = useState('');
   const [newestFirst, setNewestFirst] = useState(true);
+  const [repliesOnly, setRepliesOnly] = useState(false);
+  const replyCount = pendingRequests.filter((request) =>
+    request.providerReply?.trim(),
+  ).length;
   const [syncMessage, setSyncMessage] = useState<string | null>(null);
   const pending = [...pendingRequests].sort((a, b) =>
     newestFirst
@@ -121,11 +126,13 @@ function AdminDashboard() {
   };
   const rows: DashboardRow[] =
     activeTab === 'requests'
-      ? pending.map((request) => ({
-          key: request.id,
-          kind: 'request',
-          request,
-        }))
+      ? pending
+          .filter((request) => !repliesOnly || request.providerReply?.trim())
+          .map((request) => ({
+            key: request.id,
+            kind: 'request',
+            request,
+          }))
       : activeTab === 'claims'
         ? pendingClaims.map((claim) => ({
             key: claim.id,
@@ -149,8 +156,17 @@ function AdminDashboard() {
       return (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`مراجعة ${proposed.serviceTitle}`}
-          style={adminStyles.card}
+          accessibilityLabel={
+            item.request.providerReply?.trim()
+              ? `مراجعة رد صاحب الخدمة على ${proposed.name}`
+              : `مراجعة ${proposed.serviceTitle}`
+          }
+          style={[
+            adminStyles.card,
+            item.request.providerReply?.trim()
+              ? { borderColor: colors.accent, borderWidth: 1 }
+              : undefined,
+          ]}
           onPress={() =>
             router.push({
               pathname: '/admin/request/[id]',
@@ -177,11 +193,7 @@ function AdminDashboard() {
                   : 'تعديل خدمة منشورة'}
             </Text>
           </View>
-          {item.request.providerReply ? (
-            <Text style={adminStyles.badge}>
-              رد صاحب الخدمة على طلب التعديل
-            </Text>
-          ) : null}
+          <ProviderReplyPreview reply={item.request.providerReply} />
           {item.request.photoReviewStatus === 'pending' ? (
             <Text style={adminStyles.badge}>
               {item.request.status === 'approved'
@@ -307,7 +319,10 @@ function AdminDashboard() {
       <FlatList
         ListHeaderComponent={
           <View style={styles.top}>
-            <ProviderAction title="تقييمات الخدمات" onPress={() => router.push('/admin/reviews')} />
+            <ProviderAction
+              title="تقييمات الخدمات"
+              onPress={() => router.push('/admin/reviews')}
+            />
             <ProviderAction
               title="إضافة خدمة جديدة"
               onPress={() =>
@@ -439,6 +454,34 @@ function AdminDashboard() {
                   </Text>
                 ) : null}
               </View>
+            ) : null}
+            {activeTab === 'requests' ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="ردود أصحاب الخدمات فقط"
+                accessibilityState={{ selected: repliesOnly }}
+                onPress={() => setRepliesOnly((value) => !value)}
+                style={[
+                  styles.sortButton,
+                  {
+                    backgroundColor: repliesOnly
+                      ? colors.surfaceContainer
+                      : colors.surface,
+                    borderColor: repliesOnly ? colors.accent : colors.border,
+                    borderWidth: 1,
+                    alignSelf: 'flex-start',
+                  },
+                ]}
+              >
+                <MaterialCommunityIcons
+                  name="message-reply-text-outline"
+                  size={21}
+                  color={colors.primaryDark}
+                />
+                <Text style={styles.sortText}>
+                  ردود أصحاب الخدمات ({replyCount.toLocaleString('ar-EG')})
+                </Text>
+              </Pressable>
             ) : null}
             <View style={styles.listToolbar}>
               {activeTab !== 'services' && activeTab !== 'archive' ? (

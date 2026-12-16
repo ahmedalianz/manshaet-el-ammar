@@ -1,5 +1,8 @@
 import { StoreUpdateBanner } from '../features/updates/StoreUpdateBanner';
-import { PlayFlexibleUpdates } from '../features/updates/PlayFlexibleUpdates';
+import { MandatoryStoreUpdateApp } from '../features/updates/MandatoryStoreUpdateApp';
+import { requiredStoreVersion } from '../features/updates/requiredStoreRelease';
+import { installedNativeBuildVersion } from '../features/updates/nativeBuildVersion';
+import { runtimeVersion } from 'expo-updates';
 import { AndroidNotifications } from '../features/notifications/AndroidNotifications';
 import {
   restorePublicQueries,
@@ -27,7 +30,7 @@ import { AppThemeProvider, useAppTheme } from '../theme/ThemeProvider';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useState } from 'react';
-import { AppState, Image, StyleSheet, View } from 'react-native';
+import { AppState, Image, Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { FeedbackProvider } from '../components/ui/Feedback';
@@ -42,6 +45,14 @@ import { WhatsNewStories } from '../features/updates/WhatsNewStories';
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
+  const required =
+    !__DEV__ &&
+    Platform.OS === 'android' &&
+    requiredStoreVersion(runtimeVersion, installedNativeBuildVersion()) > 0;
+  useEffect(() => {
+    if (required) void SplashScreen.hideAsync().catch(() => {});
+  }, [required]);
+  if (required) return <MandatoryStoreUpdateApp />;
   return (
     <AppThemeProvider>
       <RootContent />
@@ -122,7 +133,6 @@ function RootContent() {
               <LocalDirectoryProvider>
                 <FeedbackProvider>
                   <AppUpdatesWatcher />
-                  <PlayFlexibleUpdates />
                   <AndroidNotifications>
                     <StatusBar
                       style={

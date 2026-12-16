@@ -67,7 +67,11 @@
     "format": "prettier --write .",
     "build:web": "expo export --platform web",
     "update:play:android": "node scripts/update-play-android.mjs",
-    "check:play:android": "node scripts/update-play-android.mjs --check"
+    "check:play:android": "node scripts/update-play-android.mjs --check",
+    "postinstall": "node scripts/prepare-android-edge-to-edge.cjs",
+    "prepare:native-edge-to-edge": "node scripts/prepare-android-edge-to-edge.cjs",
+    "check:native-edge-to-edge": "node scripts/prepare-android-edge-to-edge.cjs --check",
+    "test:native-edge-to-edge": "node --test scripts/android-edge-to-edge.test.cjs"
   },
   "private": true
 }

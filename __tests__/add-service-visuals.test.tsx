@@ -251,7 +251,7 @@ describe('Add Service visual and illustration upgrades', () => {
     ).toBeTruthy();
     expect(
       screen.getByText(
-        'مثال للتخصص: تصوير مناسبات أو صيانة موبايلات أو حلاقة',
+        'مثال للتخصص: صيانة موبايلات أو حلاقة',
       ),
     ).toBeTruthy();
   });

@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { requireOptionalNativeModule } from 'expo-modules-core';
+import { installedNativeBuildVersion } from './nativeBuildVersion';
 import { runtimeVersion } from 'expo-updates';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../../theme/ThemeProvider';
@@ -17,36 +17,35 @@ import { typography } from '../../theme/typography';
 import { MotionPressable } from '../../components/ui/Motion';
 import { getPhotoApiUrl } from '../photos/api';
 import { PLAY_STORE_URL, shouldSuggestStoreUpdate } from './storeUpdatePolicy';
+import { requiredStoreVersion } from './requiredStoreRelease';
 
-// Version 8 did not include ExpoApplication. Its verified native runtime is
-// enough to identify this legacy binary without reading the OTA's app config.
-const LEGACY_VERSION_8_RUNTIME = '34438c59a91643d6161040ca49acef7e05a0a823';
 /** Uses native build information, never the OTA manifest's versionCode. */
 export function StoreUpdateBanner() {
   const { colors } = useAppTheme();
   const insets = useSafeAreaInsets();
-  const [target, setTarget] = useState(0);
+  // Known older binaries must not depend on a successful policy fetch.
+  const [target, setTarget] = useState(
+    !__DEV__ && Platform.OS === 'android'
+      ? requiredStoreVersion(runtimeVersion, installedNativeBuildVersion())
+      : 0,
+  );
   const [error, setError] = useState(false);
   useEffect(() => {
     if (__DEV__ || Platform.OS !== 'android') return;
-    const installed = Number(
-      requireOptionalNativeModule<{ nativeBuildVersion: string }>(
-        'ExpoApplication',
-      )?.nativeBuildVersion ??
-        (runtimeVersion === LEGACY_VERSION_8_RUNTIME ? '8' : undefined),
-    );
-    if (!installed || installed >= 11) return;
+    const installed = installedNativeBuildVersion();
+    if (!installed) return;
     let active = true;
     let busy = false;
     let checkedAt = 0;
     let controller: AbortController | undefined;
+    let timeout: ReturnType<typeof setTimeout> | undefined;
     const check = async () => {
       if (busy || Date.now() - checkedAt < 5 * 60_000) return;
       busy = true;
       checkedAt = Date.now();
       controller = new AbortController();
       const signal = controller.signal;
-      const timeout = setTimeout(() => controller?.abort(), 10_000);
+      timeout = setTimeout(() => controller?.abort(), 10_000);
       try {
         const base = getPhotoApiUrl();
         if (!base) return;
@@ -59,7 +58,10 @@ export function StoreUpdateBanner() {
           setTarget(
             shouldSuggestStoreUpdate(installed, data.versionCode, 0)
               ? data.versionCode
-              : 0,
+              : requiredStoreVersion(
+                  runtimeVersion,
+                  installedNativeBuildVersion(),
+                ),
           );
       } catch {
         /* Offline/store policy failure must not block the app. */
@@ -75,6 +77,7 @@ export function StoreUpdateBanner() {
     return () => {
       active = false;
       controller?.abort();
+      clearTimeout(timeout);
       subscription.remove();
     };
   }, []);

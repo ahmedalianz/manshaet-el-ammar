@@ -121,7 +121,9 @@ export function searchProviders(
   });
   if (!normalizeArabic(query)) return matches.sort(compareProviderRatings);
   return matches.sort(
-    (a, b) => compareProviderRatings(a,b) || providerRank(a, query) - providerRank(b, query),
+    (a, b) =>
+      compareProviderRatings(a, b) ||
+      providerRank(a, query) - providerRank(b, query),
   );
 }
 
@@ -132,12 +134,13 @@ export function searchDirectory(
 ) {
   if (!normalizeArabic(query)) return [];
 
-  const categoryResults = searchCategories(query, source, categorySource).map(
-    (category) => ({
+  // Suggestions should match the category itself, not inherit provider matches.
+  const categoryResults = categorySource
+    .filter((category) => matchesCategory(category, query))
+    .map((category) => ({
       type: 'category' as const,
       category,
-    }),
-  );
+    }));
   const providerResults = searchProviders(
     query,
     undefined,

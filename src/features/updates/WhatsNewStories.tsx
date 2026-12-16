@@ -1,10 +1,21 @@
 import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  Modal,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { fontFamily } from '../../theme/typography';
 import { markStorySeen, unseenStoryIds } from './storyHistory';
+import { isLegacyAndroidRuntime } from './legacyRuntime';
+import { runtimeVersion } from 'expo-updates';
+import { requiredStoreVersion } from './requiredStoreRelease';
+import { installedNativeBuildVersion } from './nativeBuildVersion';
 
 // Enable only when previewing stories during development.
 export const ALWAYS_SHOW_WHATS_NEW = false;
@@ -48,7 +59,14 @@ const storyCatalog = [
 ];
 const enabledStories = storyCatalog.filter((story) => story.enabled);
 
-export function WhatsNewStories({ ready }: { ready: boolean }) {
+export function WhatsNewStories({ ready: requestedReady }: { ready: boolean }) {
+  const ready =
+    requestedReady &&
+    !isLegacyAndroidRuntime() &&
+    !(
+      Platform.OS === 'android' &&
+      requiredStoreVersion(runtimeVersion, installedNativeBuildVersion())
+    );
   const insets = useSafeAreaInsets();
   const [visible, setVisible] = useState(ALWAYS_SHOW_WHATS_NEW);
   const [stories, setStories] = useState(

@@ -1,3 +1,6 @@
+jest.mock('../src/features/updates/legacyRuntime', () => ({
+  isLegacyAndroidRuntime: jest.fn(() => false),
+}));
 import { beforeEach, expect, it, jest } from '@jest/globals';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
@@ -16,6 +19,7 @@ jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 
+import { isLegacyAndroidRuntime } from '../src/features/updates/legacyRuntime';
 const ids = [
   'service-photos',
   'admin-notes',
@@ -24,6 +28,7 @@ const ids = [
   'private-ratings',
 ];
 beforeEach(async () => {
+  jest.mocked(isLegacyAndroidRuntime).mockReturnValue(false);
   await AsyncStorage.clear();
 });
 
@@ -153,4 +158,11 @@ it('shows the restored service-status story once without replaying seen stories'
   expect(screen.getByLabelText(/تابع حالة خدماتك/)).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'ابدأ الاستخدام' }));
   await waitFor(async () => expect(await unseenStoryIds(ids)).toEqual([]));
+});
+
+it('does not open stories over the mandatory legacy Play update modal', async () => {
+  jest.mocked(isLegacyAndroidRuntime).mockReturnValue(true);
+  await render(<WhatsNewStories ready />);
+  expect(screen.queryByRole('button', { name: 'التالي' })).toBeNull();
+  expect(await unseenStoryIds(ids)).toEqual(ids);
 });

@@ -17,6 +17,7 @@ import { useAppTheme } from '../../theme/ThemeProvider';
 import { typography } from '../../theme/typography';
 import { notificationPermission } from './permission.android';
 import { photoRequest } from '../photos/api';
+import { isLegacyAndroidRuntime } from '../updates/legacyRuntime';
 import {
   PUSH_TOKEN_KEY,
   serializePushDevice,
@@ -24,6 +25,7 @@ import {
 } from './device.android';
 
 function notifications() {
+  if (isLegacyAndroidRuntime()) return null;
   if (Constants.executionEnvironment === 'storeClient') return null;
   try {
     // Old binaries must still launch until the new notification build is installed.
@@ -222,7 +224,7 @@ export function AndroidNotifications({ children }: { children?: ReactNode }) {
 export function NotificationSettings() {
   const state = useContext(PermissionContext);
   const { colors } = useAppTheme();
-  if (!state || state.enabled) return null;
+  if (isLegacyAndroidRuntime() || !state || state.enabled) return null;
   return (
     <View
       style={{

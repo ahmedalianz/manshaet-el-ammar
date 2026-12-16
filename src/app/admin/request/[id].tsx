@@ -1,3 +1,4 @@
+import { ProviderReplyThread } from '../../../features/admin/ProviderReply';
 import { RequestEditsAction } from '../../../features/admin/RequestEditsAction';
 import { AdminPhotoReview } from '../../../features/admin/AdminPhotoReview';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -157,6 +158,7 @@ function RequestDetails() {
     >
       <View style={styles.reviewHero}>
         <ServiceSummary values={request.proposedData} />
+        <ProviderReplyThread request={request} />
         <AdminPhotoReview
           key={`${request.id}:${request.photoChange?.candidateId ?? request.photoChange?.action}`}
           request={request}
@@ -196,17 +198,6 @@ function RequestDetails() {
       </Text>
       {request.rejectionReason ? (
         <Text style={providerStyles.notice}>{request.rejectionReason}</Text>
-      ) : null}
-      {request.providerReply ? (
-        <>
-          <Text style={providerStyles.notice}>
-            ملاحظة الإدارة السابقة: {request.adminNote}
-          </Text>
-          <Text accessibilityRole="header" style={providerStyles.label}>
-            رد صاحب الخدمة بدون تعديل البيانات
-          </Text>
-          <Text style={providerStyles.body}>{request.providerReply}</Text>
-        </>
       ) : null}
       {request.type === 'create' || request.type === 'restore' ? (
         <ReadonlyFields values={request.proposedData} />

@@ -8,9 +8,8 @@ import {
 } from '@jest/globals';
 import { AppState, type AppStateStatus } from 'react-native';
 import * as Updates from 'expo-updates';
-import { FeedbackProvider } from '../src/components/ui/Feedback';
 import { AppUpdatesWatcher } from '../src/features/updates/AppUpdatesWatcher';
-import { fireEvent, render, screen, waitFor } from './helpers/render';
+import { act, render, screen, waitFor } from './helpers/render';
 
 jest.mock('expo-updates', () => ({
   isEnabled: true,
@@ -29,7 +28,8 @@ const unavailableCheck: Updates.UpdateCheckResult = {
   isAvailable: false,
   isRollBackToEmbedded: false,
   manifest: undefined,
-  reason: Updates.UpdateCheckResultNotAvailableReason.NO_UPDATE_AVAILABLE_ON_SERVER,
+  reason:
+    Updates.UpdateCheckResultNotAvailableReason.NO_UPDATE_AVAILABLE_ON_SERVER,
 };
 
 const availableCheck: Updates.UpdateCheckResult = {
@@ -73,72 +73,59 @@ describe('AppUpdatesWatcher', () => {
   });
 
   it('does not check for updates when disabled', async () => {
-    await render(
-      <FeedbackProvider>
-        <AppUpdatesWatcher enabled={false} />
-      </FeedbackProvider>,
-    );
+    await render(<AppUpdatesWatcher enabled={false} />);
     expect(mockedUpdates.checkForUpdateAsync).not.toHaveBeenCalled();
   });
 
-  it('downloads an available update, prompts the user, and reloads on confirmation', async () => {
-    mockedUpdates.checkForUpdateAsync.mockResolvedValueOnce(availableCheck);
-    mockedUpdates.fetchUpdateAsync.mockResolvedValueOnce(newFetch);
-
-    await render(
-      <FeedbackProvider>
-        <AppUpdatesWatcher enabled />
-      </FeedbackProvider>,
-    );
-
-    await waitFor(() =>
-      expect(screen.getByText('في تحديث جديد للتطبيق')).toBeTruthy(),
-    );
-    expect(mockedUpdates.fetchUpdateAsync).toHaveBeenCalledTimes(1);
-    expect(mockedUpdates.reloadAsync).not.toHaveBeenCalled();
-
-    await fireEvent.press(
-      screen.getByRole('button', { name: 'إعادة التشغيل دلوقتي' }),
-    );
-    expect(mockedUpdates.reloadAsync).toHaveBeenCalledTimes(1);
-  });
-
-  it('respects cooldown on foreground resume and suppresses repeated prompts after dismissal', async () => {
-    await render(
-      <FeedbackProvider>
-        <AppUpdatesWatcher enabled cooldownMs={60_000} />
-      </FeedbackProvider>,
-    );
-
-    await waitFor(() =>
-      expect(mockedUpdates.checkForUpdateAsync).toHaveBeenCalledTimes(1),
-    );
-
-    // Immediate foreground transition within cooldown should not re-check.
-    appStateListener?.('active');
-    await waitFor(() =>
-      expect(mockedUpdates.checkForUpdateAsync).toHaveBeenCalledTimes(1),
-    );
-
-    // Subsequent foreground check with cooldown 0 fetches update once and stops prompting after 'بعدين'.
+  it('downloads silently without a feedback provider or restarting the active app', async () => {
     mockedUpdates.checkForUpdateAsync.mockResolvedValue(availableCheck);
     mockedUpdates.fetchUpdateAsync.mockResolvedValue(newFetch);
-
-    await render(
-      <FeedbackProvider>
-        <AppUpdatesWatcher enabled cooldownMs={0} />
-      </FeedbackProvider>,
-    );
-
+    await render(<AppUpdatesWatcher enabled />);
     await waitFor(() =>
-      expect(screen.getByText('في تحديث جديد للتطبيق')).toBeTruthy(),
+      expect(mockedUpdates.fetchUpdateAsync).toHaveBeenCalledTimes(1),
     );
-    await fireEvent.press(screen.getByRole('button', { name: 'بعدين' }));
-
-    const callsBeforeResume = mockedUpdates.checkForUpdateAsync.mock.calls.length;
+    expect(screen.queryByText('في تحديث جديد للتطبيق')).toBeNull();
+    expect(mockedUpdates.reloadAsync).not.toHaveBeenCalled();
     appStateListener?.('active');
-    expect(mockedUpdates.checkForUpdateAsync).toHaveBeenCalledTimes(
-      callsBeforeResume,
+    expect(mockedUpdates.checkForUpdateAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it('respects foreground cooldown before retrying when no update was downloaded', async () => {
+    const now = jest.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    await render(<AppUpdatesWatcher enabled cooldownMs={60_000} />);
+    await waitFor(() =>
+      expect(mockedUpdates.checkForUpdateAsync).toHaveBeenCalledTimes(1),
     );
+    await act(async () => {
+      appStateListener?.('active');
+    });
+    expect(mockedUpdates.checkForUpdateAsync).toHaveBeenCalledTimes(1);
+    now.mockReturnValue(1_060_001);
+    await act(async () => {
+      appStateListener?.('active');
+    });
+    expect(mockedUpdates.checkForUpdateAsync).toHaveBeenCalledTimes(2);
+    expect(mockedUpdates.fetchUpdateAsync).not.toHaveBeenCalled();
+  });
+
+  it('silently retries a failed download on a later foreground check', async () => {
+    mockedUpdates.checkForUpdateAsync.mockResolvedValue(availableCheck);
+    mockedUpdates.fetchUpdateAsync
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce(newFetch);
+    await render(<AppUpdatesWatcher enabled cooldownMs={0} />);
+    await waitFor(() =>
+      expect(mockedUpdates.fetchUpdateAsync).toHaveBeenCalledTimes(1),
+    );
+    await act(async () => {
+      appStateListener?.('active');
+    });
+    expect(mockedUpdates.fetchUpdateAsync).toHaveBeenCalledTimes(2);
+    await act(async () => {
+      appStateListener?.('active');
+    });
+    expect(mockedUpdates.fetchUpdateAsync).toHaveBeenCalledTimes(2);
+    expect(mockedUpdates.reloadAsync).not.toHaveBeenCalled();
+    expect(screen.queryByText('في تحديث جديد للتطبيق')).toBeNull();
   });
 });

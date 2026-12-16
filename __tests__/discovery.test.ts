@@ -25,6 +25,48 @@ const ids = (query: string, source = providers) =>
     .filter((result) => result.type === 'provider')
     .map((result) => result.provider.id);
 describe('search ranking and eligibility', () => {
+  it('does not suggest a provider category when searching for their name', () => {
+    const source = [
+      { ...provider('hajar', 'مهندسة هاجر منصور'), categoryId: 'education' },
+    ];
+    expect(searchDirectory('هاجر', source)).toEqual([
+      { type: 'provider', provider: source[0] },
+    ]);
+  });
+  it('does not inherit categories from matching service descriptions or addresses', () => {
+    const source = [
+      {
+        ...provider('teacher', 'أحمد', 'مواد شرعية لطلاب الأزهر الشريف'),
+        categoryId: 'education',
+      },
+      {
+        ...provider('lawyer', 'محمد أيمن شريف المحامي'),
+        categoryId: 'legal-services',
+      },
+      { ...provider('laundry', 'مغسلة الشريف'), categoryId: 'laundry' },
+    ];
+    expect(searchDirectory('شريف', source).map((item) => item.type)).toEqual([
+      'provider',
+      'provider',
+      'provider',
+    ]);
+    expect(
+      searchDirectory('شارع خاص', [{ ...source[0], address: 'شارع خاص' }]).map(
+        (item) => item.type,
+      ),
+    ).toEqual(['provider']);
+  });
+  it.each(['كهرباء', 'كَهْرَبَاء', 'كهربائي', 'كهرب'])(
+    'keeps direct category suggestions for %s',
+    (query) => {
+      expect(searchDirectory(query, [])).toContainEqual(
+        expect.objectContaining({
+          type: 'category',
+          category: expect.objectContaining({ id: 'electricity' }),
+        }),
+      );
+    },
+  );
   it('ranks exact names above partial names', () =>
     expect(
       ids('أحمد', [

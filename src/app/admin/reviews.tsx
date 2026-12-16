@@ -1,5 +1,11 @@
 import { useState } from 'react';
-import { ActivityIndicator, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Text, View } from 'react-native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { MotionPressable } from '../../components/ui/Motion';
+import {
+  AdminReviewCard,
+  AdminReviewDialog,
+} from '../../features/admin/AdminReviewCard';
 import {
   collection,
   getDocs,
@@ -13,13 +19,8 @@ import {
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { AdminGuard, AdminPage } from '../../features/admin/AdminUi';
 import type { Review } from '../../features/reviews/ServiceReviews';
-import {
-  ReviewButton,
-  reviewText,
-  isolateReviewValue,
-} from '../../features/reviews/ReviewUi';
+import { ReviewButton, reviewText } from '../../features/reviews/ReviewUi';
 import { typography } from '../../theme/typography';
-import { reviewRequest } from '../../features/reviews/api';
 import { db } from '../../lib/firebase/firestore';
 import { useAppTheme } from '../../theme/ThemeProvider';
 
@@ -34,6 +35,7 @@ function Reviews() {
   const { colors } = useAppTheme();
   const client = useQueryClient();
   const [status, setStatus] = useState('pending');
+  const [selected, setSelected] = useState<Review | null>(null);
   const result = useInfiniteQuery({
     queryKey: ['admin', 'reviews', status],
     initialPageParam: undefined as QueryDocumentSnapshot | undefined,
@@ -56,217 +58,234 @@ function Reviews() {
     getNextPageParam: (page) => page.cursor,
     staleTime: 30_000,
   });
+  const rows = result.data?.pages.flatMap((page) => page.rows) ?? [];
   return (
-    <AdminPage title="تقييمات الخدمات">
-      <View style={{ gap: 12 }}>
-        <Text
-          style={{
-            ...reviewText,
-            ...typography.body,
-
-            color: colors.textPrimary,
-          }}
-        >
-          هوية الكاتب ظاهرة للإدارة فقط. الموافقة لا تثبت استخدام الخدمة.
-        </Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {[
-            ['pending', 'قيد المراجعة'],
-            ['approved', 'الموافق عليها'],
-            ['rejected', 'المرفوضة والمحذوفة'],
-          ].map(([value, label]) => (
-            <ReviewButton
-              key={value}
-              title={`${status === value ? '✓ ' : ''}${label}`}
-              onPress={() => setStatus(value)}
-            />
-          ))}
-        </View>
-        {result.isPending && <ActivityIndicator />}
-        {result.isError && (
-          <ReviewButton
-            title="تعذر التحميل — إعادة المحاولة"
-            onPress={() => void result.refetch()}
-          />
-        )}
-        {result.data?.pages
-          .flatMap((p) => p.rows)
-          .map((review) => (
-            <ModerateReview
-              key={`${review.id}:${review.revision}:${review.status}`}
-              review={review}
-              onDone={async () => {
-                await Promise.all([
-                  client.invalidateQueries({ queryKey: ['admin', 'reviews'] }),
-                  client.invalidateQueries({ queryKey: ['public'] }),
-                  client.invalidateQueries({ queryKey: ['reviews'] }),
-                ]);
-              }}
-            />
-          ))}
-        {result.data?.pages[0].rows.length === 0 && (
-          <Text
-            style={{
-              ...reviewText,
-              ...typography.body,
-
-              color: colors.textPrimary,
-            }}
-          >
-            لا توجد تقييمات
-          </Text>
-        )}
-        {result.hasNextPage && (
-          <ReviewButton
-            title="تحميل المزيد"
-            disabled={result.isFetchingNextPage}
-            onPress={() => void result.fetchNextPage()}
-          />
-        )}
-      </View>
-    </AdminPage>
-  );
-}
-function ModerateReview({
-  review,
-  onDone,
-}: {
-  review: Review;
-  onDone: () => Promise<void>;
-}) {
-  const { colors } = useAppTheme();
-  const [reason, setReason] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const decide = async (decision: string) => {
-    if (busy) return;
-    setBusy(true);
-    setError('');
-    try {
-      await reviewRequest(`/v1/reviews/${review.id}`, {
-        method: 'POST',
-        body: JSON.stringify({ decision, revision: review.revision, reason }),
-      });
-      await onDone();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'تعذر حفظ القرار');
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <View
-      style={{
-        padding: 16,
-        gap: 10,
-        borderRadius: 16,
-        backgroundColor: colors.surface,
-      }}
-    >
-      {[
-        isolateReviewValue(review.serviceName),
-        `الخدمة: ${isolateReviewValue(review.serviceId)}`,
-        `الكاتب: ${review.authorName || 'بدون اسم'}`,
-        review.authorEmail ? isolateReviewValue(review.authorEmail) : '',
-        `معرّف الكاتب: ${isolateReviewValue(review.authorId)}`,
-        review.updatedAt
-          ? `آخر إرسال: ${new Date(review.updatedAt).toLocaleString('ar-EG', { timeZone: 'Africa/Cairo' })}`
-          : '',
-        `${review.pending.rating} ★`,
-        review.pending.comment,
-      ]
-        .filter(Boolean)
-        .map((text, i) => (
-          <Text
-            key={i}
-            selectable
-            style={{
-              ...reviewText,
-              ...typography.body,
-
-              color: colors.textPrimary,
-            }}
-          >
-            {text}
-          </Text>
-        ))}
-      {review.approved && (
-        <Text
-          style={{
-            ...reviewText,
-            ...typography.body,
-
-            color: colors.primaryDark,
-          }}
-        >
-          المنشور حاليًا: {review.approved.rating} ★ {review.approved.comment}
-        </Text>
-      )}
-      {!!review.reason && (
-        <Text
-          style={{
-            ...reviewText,
-            ...typography.body,
-
-            color: colors.textPrimary,
-          }}
-        >
-          سبب القرار: {review.reason}
-        </Text>
-      )}
-      <TextInput
-        accessibilityLabel="سبب رفض أو حذف التقييم"
-        placeholder="سبب الرفض أو الحذف (مطلوب)"
-        placeholderTextColor={colors.textPrimary}
-        value={reason}
-        onChangeText={setReason}
-        maxLength={1000}
-        multiline
-        editable={!busy}
-        style={{
-          ...reviewText,
-          ...typography.body,
-
-          color: colors.textPrimary,
-          padding: 12,
-          borderWidth: 1,
-          borderColor: colors.surfaceContainer,
+    <AdminPage title="تقييمات الخدمات" scroll={false}>
+      <FlatList
+        key={status}
+        data={rows}
+        keyExtractor={(review) => review.id}
+        style={{ flex: 1 }}
+        contentContainerStyle={{
+          padding: 16,
+          paddingBottom: 28,
+          gap: 12,
+          flexGrow: 1,
         }}
+        keyboardShouldPersistTaps="handled"
+        initialNumToRender={6}
+        maxToRenderPerBatch={6}
+        windowSize={7}
+        refreshing={result.isRefetching && !result.isFetchingNextPage}
+        onRefresh={() => void result.refetch()}
+        ListHeaderComponent={
+          <View style={{ gap: 16, paddingBottom: 4 }}>
+            <View
+              style={{
+                flexDirection: 'row',
+                direction: 'rtl',
+                gap: 10,
+                padding: 12,
+                borderRadius: 16,
+                backgroundColor: colors.surfaceContainer,
+                alignItems: 'center',
+              }}
+            >
+              <MaterialCommunityIcons
+                name="shield-lock-outline"
+                size={23}
+                color={colors.primaryDark}
+              />
+              <Text
+                style={{
+                  ...reviewText,
+                  ...typography.caption,
+                  color: colors.primaryDark,
+                  flex: 1,
+                }}
+              >
+                هوية الكاتب للإدارة فقط. التقييم بيظهر للناس باسم مستخدم مجهول.
+              </Text>
+            </View>
+            <View
+              style={{
+                flexDirection: 'row',
+                direction: 'rtl',
+                flexWrap: 'wrap',
+                gap: 8,
+              }}
+            >
+              {(
+                [
+                  ['pending', 'قيد المراجعة', 'clock-outline'],
+                  ['approved', 'المنشورة', 'check-circle-outline'],
+                  ['rejected', 'المرفوضة', 'close-circle-outline'],
+                ] as const
+              ).map(([value, label, icon]) => {
+                const selected = status === value;
+                return (
+                  <MotionPressable
+                    key={value}
+                    accessibilityRole="button"
+                    accessibilityLabel={label}
+                    accessibilityState={{ selected }}
+                    onPress={() => setStatus(value)}
+                    style={{
+                      flexGrow: 1,
+                      flexBasis: 95,
+                      minHeight: 48,
+                      padding: 10,
+                      borderRadius: 14,
+                      borderWidth: 1,
+                      borderColor: selected
+                        ? colors.actionBackground
+                        : colors.border,
+                      backgroundColor: selected
+                        ? colors.actionBackground
+                        : colors.surface,
+                      flexDirection: 'row',
+                      direction: 'rtl',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 6,
+                    }}
+                  >
+                    <MaterialCommunityIcons
+                      name={icon}
+                      size={18}
+                      color={selected ? colors.onPrimary : colors.muted}
+                    />
+                    <Text
+                      style={{
+                        ...typography.label,
+                        textAlign: 'center',
+                        flexShrink: 1,
+                        color: selected
+                          ? colors.onPrimary
+                          : colors.textSecondary,
+                      }}
+                    >
+                      {label}
+                    </Text>
+                  </MotionPressable>
+                );
+              })}
+            </View>
+            <View
+              style={{
+                flexDirection: 'row',
+                direction: 'rtl',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: 8,
+              }}
+            >
+              <Text
+                style={{
+                  ...typography.label,
+                  ...reviewText,
+                  color: colors.textPrimary,
+                }}
+              >
+                {status === 'pending'
+                  ? 'بانتظار قرارك'
+                  : status === 'approved'
+                    ? 'تقييمات تمت الموافقة عليها'
+                    : 'تقييمات مرفوضة أو محذوفة'}
+              </Text>
+              <Text
+                style={{
+                  ...typography.caption,
+                  ...reviewText,
+                  color: colors.muted,
+                }}
+              >
+                {rows.length
+                  ? `عرض ${rows.length.toLocaleString('ar-EG')} تقييم • الأحدث أولًا`
+                  : 'الأحدث أولًا'}
+              </Text>
+            </View>
+          </View>
+        }
+        renderItem={({ item }) => (
+          <AdminReviewCard review={item} onOpen={() => setSelected(item)} />
+        )}
+        ListEmptyComponent={
+          result.isPending ? (
+            <ActivityIndicator
+              accessibilityLabel="تحميل التقييمات"
+              color={colors.primary}
+              style={{ padding: 40 }}
+            />
+          ) : result.isError ? undefined : (
+            <View style={{ alignItems: 'center', padding: 28, gap: 12 }}>
+              <MaterialCommunityIcons
+                name={
+                  status === 'pending' ? 'check-all' : 'comment-text-outline'
+                }
+                size={42}
+                color={colors.accent}
+              />
+              <Text
+                style={{
+                  ...typography.sectionTitle,
+                  textAlign: 'center',
+                  color: colors.textPrimary,
+                }}
+              >
+                {status === 'pending'
+                  ? 'مفيش تقييمات مستنية مراجعة'
+                  : 'لا توجد تقييمات هنا'}
+              </Text>
+              <Text
+                style={{
+                  ...typography.body,
+                  textAlign: 'center',
+                  color: colors.textSecondary,
+                }}
+              >
+                {status === 'pending'
+                  ? 'أي تقييم جديد أو تعديل هيظهر هنا قبل نشره.'
+                  : 'اسحب لتحديث القائمة أو اختار حالة تانية.'}
+              </Text>
+            </View>
+          )
+        }
+        ListFooterComponent={
+          <View style={{ gap: 10 }}>
+            {result.isError && (
+              <ReviewButton
+                title="تعذر التحميل — إعادة المحاولة"
+                onPress={() => void result.refetch()}
+              />
+            )}
+            {result.hasNextPage && (
+              <ReviewButton
+                title={
+                  result.isFetchingNextPage ? 'جاري التحميل…' : 'تحميل المزيد'
+                }
+                disabled={result.isFetchingNextPage}
+                onPress={() => void result.fetchNextPage()}
+              />
+            )}
+          </View>
+        }
       />
-      {review.status === 'pending' && (
-        <>
-          <ReviewButton
-            title="الموافقة والنشر"
-            disabled={busy}
-            onPress={() => void decide('approve')}
-          />
-          <ReviewButton
-            title="رفض التعديل أو التقييم"
-            disabled={busy || !reason.trim()}
-            onPress={() => void decide('reject')}
-          />
-        </>
-      )}
-      {review.approved && (
-        <ReviewButton
-          title="إزالة التقييم المنشور"
-          disabled={busy || !reason.trim()}
-          onPress={() => void decide('remove')}
+      {selected && (
+        <AdminReviewDialog
+          key={`${selected.id}:${selected.revision}:${selected.status}`}
+          review={selected}
+          onClose={() => setSelected(null)}
+          onDone={async () => {
+            await Promise.all([
+              client.invalidateQueries({ queryKey: ['admin', 'reviews'] }),
+              client.invalidateQueries({ queryKey: ['public'] }),
+              client.invalidateQueries({ queryKey: ['reviews'] }),
+            ]);
+            setSelected(null);
+          }}
         />
       )}
-      {!!error && (
-        <Text
-          accessibilityRole="alert"
-          style={{
-            ...reviewText,
-            ...typography.body,
-
-            color: colors.textPrimary,
-          }}
-        >
-          {error}
-        </Text>
-      )}
-    </View>
+    </AdminPage>
   );
 }

@@ -1,3 +1,6 @@
+jest.mock('../src/features/updates/legacyRuntime', () => ({
+  isLegacyAndroidRuntime: jest.fn(() => false),
+}));
 import React from 'react';
 import { beforeEach, afterEach, expect, it, jest } from '@jest/globals';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -46,6 +49,7 @@ jest.mock('expo-notifications', () => ({
   addNotificationReceivedListener: jest.fn(() => ({ remove: jest.fn() })),
   addPushTokenListener: jest.fn(() => ({ remove: jest.fn() })),
 }));
+import { isLegacyAndroidRuntime } from '../src/features/updates/legacyRuntime';
 const denied = {
   status: 'denied',
   granted: false,
@@ -58,6 +62,7 @@ const granted = {
   granted: true,
 } as Notifications.NotificationPermissionsStatus;
 beforeEach(async () => {
+  jest.mocked(isLegacyAndroidRuntime).mockReturnValue(false);
   jest.clearAllMocks();
   await AsyncStorage.clear();
   jest.mocked(Notifications.getPermissionsAsync).mockResolvedValue(denied);
@@ -126,4 +131,13 @@ it('hides the success banner and avoids server registration on every foreground 
   });
   expect(photoRequest).toHaveBeenCalledTimes(1);
   expect(Notifications.requestPermissionsAsync).not.toHaveBeenCalled();
+});
+
+it('does not request or register notifications on the version 8 runtime', async () => {
+  jest.mocked(isLegacyAndroidRuntime).mockReturnValue(true);
+  await mount();
+  expect(Notifications.requestPermissionsAsync).not.toHaveBeenCalled();
+  expect(Notifications.getExpoPushTokenAsync).not.toHaveBeenCalled();
+  expect(photoRequest).not.toHaveBeenCalled();
+  expect(screen.queryByText('إشعارات خدماتك')).toBeNull();
 });

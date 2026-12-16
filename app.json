@@ -19,7 +19,7 @@
       "predictiveBackGestureEnabled": false,
       "package": "com.ahmedalianz.manshaetelammar",
       "googleServicesFile": "./google-services.json",
-      "versionCode": 12,
+      "versionCode": 13,
       "allowBackup": false,
       "blockedPermissions": [
         "android.permission.READ_EXTERNAL_STORAGE",
@@ -96,7 +96,8 @@
         {
           "android": {
             "enableMinifyInReleaseBuilds": true,
-            "enableShrinkResourcesInReleaseBuilds": true
+            "enableShrinkResourcesInReleaseBuilds": true,
+            "buildReactNativeFromSource": true
           }
         }
       ],
@@ -106,7 +107,8 @@
           "color": "#28577A",
           "defaultChannel": "service-reviews"
         }
-      ]
+      ],
+      "./plugins/withAndroidEdgeToEdge"
     ],
     "experiments": {
       "typedRoutes": true

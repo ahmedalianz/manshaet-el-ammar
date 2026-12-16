@@ -8,6 +8,7 @@ Signed-in customers submit 1–5 stars and an optional comment (up to 1,000 char
 - `publishedReviews/{randomUUID}`: serviceId, rating, comment, publishedAt only. Readable while the service exists publicly. No author identifier is exposed.
 - `reviewSummaries/{serviceId}`: trusted rating sum/count, mirrored to published/archived service documents. Client writes are denied. Admins cannot directly change service aggregate fields.
 - Admin dashboard → تقييمات الخدمات. Approve, reject with reason, or remove a published review with reason. Decisions are revision checked; retries do not double-count.
+- The admin queue uses compact themed cards and selected-state status filters, a virtualized list with existing 20-review pages, pull-to-refresh and explicit Load More. The moderation dialog lives outside the list so scrolling does not discard a reason draft or in-flight decision. Author email/UID and service ID are expandable private details. Rejection/removal reason input appears only after selecting that action; star-only reviews remain available to moderate. A saved decision whose refresh fails offers refresh-only retry rather than sending the decision again. No extra identity or count queries were added.
 
 ## Worker API
 
