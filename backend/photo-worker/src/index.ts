@@ -1,4 +1,5 @@
 import { handleReview, cleanupReviews } from './reviews.ts';
+import { dispatchPush, registerPush } from './push.ts';
 import {
   authenticate,
   boundedBody,
@@ -432,6 +433,7 @@ async function reviewPhoto(
             photoReviewReason: reason,
             photoReviewedBy: adminUid,
             photoReviewedAt: now(),
+            photoNotificationPending: true,
           },
           true,
         ),
@@ -563,8 +565,13 @@ async function reviewPhoto(
         lock?.token !== lockToken ||
         slot?.requestId !== requestId ||
         liveVersion !== expected ||
-        JSON.stringify(data.photoChange) !==
-          JSON.stringify(proposal.photoChange)
+        // Firestore map field order can differ between reads. These fields are
+        // scalar; compare keys and values rather than their JSON ordering.
+        Object.keys(data.photoChange ?? {}).length !==
+          Object.keys(proposal.photoChange).length ||
+        Object.keys(proposal.photoChange).some(
+          (key) => data.photoChange?.[key] !== proposal.photoChange[key],
+        )
       )
         throw new HttpError(409, 'Service or photo changed during review');
       if (candidate && liveCandidate?.status !== 'uploaded')
@@ -575,6 +582,7 @@ async function reviewPhoto(
         photoReviewReason: reason,
         photoReviewedBy: adminUid,
         photoReviewedAt: now(),
+        photoNotificationPending: true,
         ...(input.decision === 'approved' ? { approvedPlacePhoto: photo } : {}),
       };
       writes.push(store.write(`serviceRequests/${requestId}`, update, true));
@@ -1464,7 +1472,25 @@ async function deleteAccount(
   );
   const providerClaims = providerClaimsBatches.flat();
 
+  const pushDevices = await store.list(
+    'pushDevices',
+    'ownerId',
+    'EQUAL',
+    uid,
+    undefined,
+    PAGE_SIZE,
+  );
+  const pushDeliveries = await store.list(
+    'pushDeliveries',
+    'ownerId',
+    'EQUAL',
+    uid,
+    undefined,
+    PAGE_SIZE,
+  );
   const hasMore =
+    pushDevices.length === PAGE_SIZE ||
+    pushDeliveries.length === PAGE_SIZE ||
     providers.length > 10 ||
     providers.length === PAGE_SIZE ||
     archivedProviders.length === PAGE_SIZE ||
@@ -1547,6 +1573,10 @@ async function deleteAccount(
   for (const job of photoServiceCleanupJobs) {
     deletePaths.add(`photoServiceCleanupJobs/${id(job.id)}`);
   }
+  for (const device of pushDevices)
+    deletePaths.add(`pushDevices/${id(device.id)}`);
+  for (const delivery of pushDeliveries)
+    deletePaths.add(`pushDeliveries/${delivery.id}`);
   if (!hasMore) {
     deletePaths.add(`users/${uid}`);
     deletePaths.add(`serviceQuotas/${uid}`);
@@ -1694,6 +1724,11 @@ export async function handle(request: Request, env: Env): Promise<Response> {
         },
       });
     const path = new URL(request.url).pathname;
+    if (path === '/v1/app-release' && request.method === 'GET') {
+      const configured = Number(env.ANDROID_LATEST_VERSION_CODE ?? 0);
+      const versionCode = Number.isSafeInteger(configured) && configured >= 11 ? configured : 0;
+      return Response.json({ versionCode }, { headers: { ...headers, 'Cache-Control': 'public, max-age=300' } });
+    }
     if (path === '/health')
       return Response.json(
         { ok: true, uploadsEnabled: env.UPLOADS_ENABLED === 'true' },
@@ -1706,7 +1741,21 @@ export async function handle(request: Request, env: Env): Promise<Response> {
       result = await handleReview(request, store, user, path.split('/')[3]);
     else if (/^\/v1\/reviews\/[A-Za-z0-9_-]+$/.test(path))
       result = await handleReview(request, store, user, undefined, path.split('/')[3]);
-    else if (path === '/v1/account' && request.method === 'DELETE')
+    else if (
+      path === '/v1/push/device' &&
+      ['POST', 'DELETE'].includes(request.method)
+    )
+      result = await registerPush(
+        request,
+        store,
+        user.uid,
+        request.method === 'DELETE',
+      );
+    else if (path === '/v1/push/dispatch' && request.method === 'POST') {
+      if (!user.admin) throw new HttpError(403, 'Administrator required');
+      await dispatchPush(env, store);
+      result = { ok: true };
+    } else if (path === '/v1/account' && request.method === 'DELETE')
       result = await deleteAccount(env, store, user);
     else if (
       request.method === 'DELETE' &&
@@ -1803,7 +1852,15 @@ export default {
     _event: unknown,
     env: Env,
     ctx: { waitUntil(promise: Promise<unknown>): void },
-  ) => ctx.waitUntil(cleanup(env)),
+  ) =>
+    ctx.waitUntil(
+      Promise.all([
+        cleanup(env),
+        dispatchPush(env, new Store(env)).catch(() =>
+          console.error('push-dispatch-unavailable'),
+        ),
+      ]),
+    ),
 };
 
 export {

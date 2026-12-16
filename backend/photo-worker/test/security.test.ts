@@ -222,3 +222,14 @@ test('Cloudinary upload uses top-level format=jpg without delivery-only f_jpg in
     globalThis.fetch = originalFetch;
   }
 });
+
+test('store reminder stays disabled until version 11 is explicitly activated', async () => {
+  for (const configured of [undefined, '0', '10', 'invalid']) {
+    const response = await handle(new Request('https://worker.test/v1/app-release'), {...env,ANDROID_LATEST_VERSION_CODE:configured});
+    assert.equal(response.status,200);
+    assert.deepEqual(await response.json(),{versionCode:0});
+  }
+  const response=await handle(new Request('https://worker.test/v1/app-release'),{...env,ANDROID_LATEST_VERSION_CODE:'11'});
+  assert.deepEqual(await response.json(),{versionCode:11});
+  assert.equal(response.headers.get('Cache-Control'),'public, max-age=300');
+});

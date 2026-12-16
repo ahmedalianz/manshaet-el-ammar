@@ -19,6 +19,7 @@ import {
   query,
   runTransaction,
   serverTimestamp,
+  startAfter,
   setDoc,
   updateDoc,
   where,
@@ -2060,4 +2061,20 @@ describe('anonymous service review privacy', () => {
       await assertFails(updateDoc(doc(db,'reviewSummaries/review-shop'),{ratingSum:500}));
     }
   });
+});
+
+
+it('orders all service pages by approved average, then count, retaining unrated services', async () => {
+  const records = {};
+  for (let i=0;i<23;i++) records[`providers/rank-${String(i).padStart(2,'0')}`] = values({ ownerId:'provider',ratingAverage:0,ratingCount:0,ratingSum:0,publishedAt:Timestamp.fromMillis(2000+i) });
+  records['providers/old-high'] = values({ownerId:'provider',ratingAverage:5,ratingCount:2,ratingSum:10,publishedAt:Timestamp.fromMillis(1)});
+  records['providers/new-high'] = values({ownerId:'provider',ratingAverage:5,ratingCount:1,ratingSum:5,publishedAt:Timestamp.fromMillis(3000)});
+  records['providers/many-low'] = values({ownerId:'provider',ratingAverage:3,ratingCount:20,ratingSum:60,publishedAt:Timestamp.fromMillis(4000)});
+  await seed(records);
+  const base = query(collection(guestDb(),'providers'),where('categoryId','==','plumbing'),orderBy('ratingAverage','desc'),orderBy('ratingCount','desc'),orderBy('publishedAt','desc'),orderBy('__name__','desc'));
+  const first = await getDocs(query(base,limit(20)));
+  assert.deepEqual(first.docs.slice(0,3).map(d=>d.id),['old-high','new-high','many-low']);
+  const next = await getDocs(query(base,startAfter(first.docs.at(-1)),limit(20)));
+  assert.equal(first.size+next.size,26);
+  assert.equal(new Set([...first.docs,...next.docs].map(d=>d.id)).size,26);
 });

@@ -1,3 +1,5 @@
+import { compareProviderRatings } from '../discovery/ratingOrder';
+import { photoRequest } from '../photos/api';
 import {
   PUBLIC_LIST_FRESH_MS,
   PUBLIC_COUNT_FRESH_MS,
@@ -399,6 +401,7 @@ export function ProviderStateProvider({ children }: { children: ReactNode }) {
   };
   const runAdminOperation = async <T,>(
     operation: (database: NonNullable<typeof db>, uid: string) => Promise<T>,
+    notify = false,
   ): Promise<T> => {
     const session = requireSession();
     if (!isAdmin) throw new Error('الخطوة دي متاحة لمشرف الدليل بس.');
@@ -408,6 +411,10 @@ export function ProviderStateProvider({ children }: { children: ReactNode }) {
     setAdminBusy(true);
     try {
       const result = await operation(session.database, session.uid);
+      if (notify)
+        void photoRequest('/v1/push/dispatch', { method: 'POST' }).catch(
+          () => {},
+        );
       await Promise.all([
         client.invalidateQueries({ queryKey: ['private', session.uid] }),
         client.invalidateQueries({ queryKey: ['public'] }),
@@ -422,7 +429,8 @@ export function ProviderStateProvider({ children }: { children: ReactNode }) {
   };
   const moderate = (
     operation: (database: NonNullable<typeof db>, uid: string) => Promise<void>,
-  ) => runAdminOperation(operation);
+    notify = false,
+  ) => runAdminOperation(operation, notify);
   const submit: State['submit'] = async (
     values,
     id,
@@ -481,7 +489,7 @@ export function ProviderStateProvider({ children }: { children: ReactNode }) {
               cachedProviders
             ).map((item) => [item.id, item]),
           ).values(),
-        ].filter((item) => !local.unavailableIds.includes(item.id)),
+        ].filter((item) => !local.unavailableIds.includes(item.id)).sort(compareProviderRatings),
         publicHasMore: publicQuery.hasNextPage,
         publicFetchingMore: publicQuery.isFetchingNextPage,
         publicFetching: publicQuery.isFetching,
@@ -560,23 +568,25 @@ export function ProviderStateProvider({ children }: { children: ReactNode }) {
           }
         },
         approveRequest: (id) =>
-          moderate((db, uid) => reviewRequest(db, uid, id, 'approved')),
+          moderate((db, uid) => reviewRequest(db, uid, id, 'approved'), true),
         requestEdits: (target, comment) =>
-          moderate((db, uid) =>
-            'requestId' in target
-              ? reviewRequest(
-                  db,
-                  uid,
-                  target.requestId,
-                  'changes-requested',
-                  comment,
-                )
-              : requestPublishedServiceEdits(
-                  db,
-                  uid,
-                  target.providerId,
-                  comment,
-                ),
+          moderate(
+            (db, uid) =>
+              'requestId' in target
+                ? reviewRequest(
+                    db,
+                    uid,
+                    target.requestId,
+                    'changes-requested',
+                    comment,
+                  )
+                : requestPublishedServiceEdits(
+                    db,
+                    uid,
+                    target.providerId,
+                    comment,
+                  ),
+            true,
           ),
         replyToAdmin: async (requestId, comment) => {
           try {
@@ -595,7 +605,10 @@ export function ProviderStateProvider({ children }: { children: ReactNode }) {
           }
         },
         rejectRequest: (id, reason) =>
-          moderate((db, uid) => reviewRequest(db, uid, id, 'rejected', reason)),
+          moderate(
+            (db, uid) => reviewRequest(db, uid, id, 'rejected', reason),
+            true,
+          ),
         submitClaim: async (input) => {
           try {
             const session = requireSession();

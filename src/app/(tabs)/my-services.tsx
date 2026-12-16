@@ -1,3 +1,4 @@
+import { NotificationSettings } from '../../features/notifications/AndroidNotifications';
 import { MyServicesEmptyArtwork } from '../../features/provider/MyServicesEmptyArtwork';
 import { useCompactHeader } from '../../components/brand/useCompactHeader';
 import { CommunityHeader } from '../../components/brand/CommunityHeader';
@@ -261,6 +262,7 @@ export default function MyServicesScreen() {
                     <Text style={styles.primaryText}>إضافة خدمة</Text>
                   </Pressable>
                 </View>
+                <NotificationSettings />
                 <MyServiceClaimsBanner />
                 <View style={styles.listHeading}>
                   <Text accessibilityRole="header" style={styles.overviewTitle}>

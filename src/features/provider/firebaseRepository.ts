@@ -46,7 +46,7 @@ async function fetchCategoriesFromServer(db: Firestore) {
 const PROVIDER_PAGE_SIZE = 20;
 export type ProviderCursor =
   | QueryDocumentSnapshot
-  | { id: string; publishedAt: { seconds: number; nanoseconds: number } }
+  | { id: string; ratingAverage?: number; ratingCount?: number; publishedAt: { seconds: number; nanoseconds: number } }
   | undefined;
 export type ProviderPage = {
   items: ReturnType<typeof mapProvider>[];
@@ -56,6 +56,8 @@ function providerQuery(db: Firestore, categoryId?: string) {
   return query(
     collection(db, 'providers'),
     ...(categoryId ? [where('categoryId', '==', categoryId)] : []),
+    orderBy('ratingAverage', 'desc'),
+    orderBy('ratingCount', 'desc'),
     orderBy('publishedAt', 'desc'),
     orderBy(documentId(), 'desc'),
   );
@@ -74,6 +76,8 @@ async function fetchProviderPage(
           ? [
               'publishedAt' in cursor
                 ? startAfter(
+                    cursor.ratingAverage ?? 0,
+                    cursor.ratingCount ?? 0,
                     new Timestamp(
                       cursor.publishedAt.seconds,
                       cursor.publishedAt.nanoseconds,

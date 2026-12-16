@@ -137,6 +137,31 @@ test('approved replacement updates only approved photo and maintains text decisi
  try{await reviewPhoto(req({decision:'approved'}),env,db.asStore(),'submission','admin');assert.equal(db.docs['providers/shop'].placePhoto.version,'new');assert.equal(db.docs['serviceRequests/submission'].status,'pending');assert.equal(db.docs['serviceRequests/submission'].photoReviewStatus,'approved');}
  finally{stub.mock.restore();}
 });
+test('approval ignores Firestore photoChange field order but rejects changed values', async () => {
+  for (const changed of [false, true]) {
+    const db = reviewDb();
+    const stub = mock.method(Cloudinary.prototype, 'derivatives', async () => {
+      db.docs['serviceRequests/submission'].photoChange = {
+        candidateId: changed ? 'different-candidate' : 'candidate',
+        action: 'replace',
+      };
+      return { photo: { ...oldPhoto, version: 'new' }, assets: [] };
+    });
+    try {
+      const approval = reviewPhoto(req({ decision: 'approved' }), env, db.asStore(), 'submission', 'admin');
+      if (changed) {
+        await assert.rejects(approval, conflict);
+        assert.equal(db.docs['providers/shop'].placePhoto.version, 'old');
+      } else {
+        await approval;
+        assert.equal(db.docs['serviceRequests/submission'].photoReviewStatus, 'approved');
+        assert.equal(db.docs['providers/shop'].placePhoto.version, 'new');
+      }
+    } finally {
+      stub.mock.restore();
+    }
+  }
+});
 test('stale remove cannot delete a newly approved photo',async()=>{
  const db=reviewDb('remove');db.docs['providers/shop'].placePhoto={...oldPhoto,version:'newer'};
  await assert.rejects(reviewPhoto(req({decision:'approved'}),env,db.asStore(),'submission','admin'),conflict);

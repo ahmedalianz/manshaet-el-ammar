@@ -1,3 +1,4 @@
+import { compareProviderRatings } from './ratingOrder';
 import { categories } from './data/categories';
 import type { ServiceCategory, ServiceProvider } from './types';
 
@@ -118,9 +119,9 @@ export function searchProviders(
       ].some((value) => matchesQuery(value, query))
     );
   });
-  if (!normalizeArabic(query)) return matches;
+  if (!normalizeArabic(query)) return matches.sort(compareProviderRatings);
   return matches.sort(
-    (a, b) => providerRank(a, query) - providerRank(b, query),
+    (a, b) => compareProviderRatings(a,b) || providerRank(a, query) - providerRank(b, query),
   );
 }
 

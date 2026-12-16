@@ -55,6 +55,8 @@ it('uses the last document snapshot, including its ID, as the cursor for equal t
   expect(mockRead.mock.calls[0][0]).toMatchObject({
     base: {
       constraints: [
+        { order: ['ratingAverage', 'desc'] },
+        { order: ['ratingCount', 'desc'] },
         { order: ['publishedAt', 'desc'] },
         { order: ['__name__', 'desc'] },
       ],
@@ -70,6 +72,8 @@ it('keeps the category predicate on every 20-record page and terminates an exact
     base: {
       constraints: [
         { where: ['categoryId', '==', 'plumbing'] },
+        { order: ['ratingAverage', 'desc'] },
+        { order: ['ratingCount', 'desc'] },
         { order: ['publishedAt', 'desc'] },
         { order: ['__name__', 'desc'] },
       ],
@@ -85,7 +89,9 @@ it('counts the same query without a page limit or cursor', async () => {
   expect(mockCount.mock.calls[0][0]).toMatchObject({
     constraints: [
       { where: ['categoryId', '==', 'plumbing'] },
-      { order: ['publishedAt', 'desc'] },
+      { order: ['ratingAverage', 'desc'] },
+        { order: ['ratingCount', 'desc'] },
+        { order: ['publishedAt', 'desc'] },
       { order: ['__name__', 'desc'] },
     ],
   });
@@ -118,6 +124,8 @@ it('resumes a persisted page with timestamp and ID values without a cursor-docum
     constraints: [
       {
         startAfter: [
+          0,
+          0,
           expect.objectContaining({ seconds: 123, nanoseconds: 456 }),
           'last-id',
         ],

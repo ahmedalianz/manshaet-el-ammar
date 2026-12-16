@@ -438,7 +438,7 @@ export function ServiceReviews({ provider }: { provider: ServiceProvider }) {
           onPress={() => void reviews.refetch()}
         />
       )}
-      {published.map((review) => (
+      {published.filter((review) => review.comment?.trim()).map((review) => (
         <PublishedReviewCard key={review.id} review={review} />
       ))}
       {reviews.hasNextPage && (

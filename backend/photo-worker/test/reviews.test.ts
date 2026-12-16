@@ -115,6 +115,7 @@ test('review stays private until approved; public projection contains no identit
   );
   assert.equal(db.docs['providers/shop'].ratingCount, 1);
   assert.equal(db.docs['providers/shop'].ratingSum, 4);
+  assert.equal(db.docs['providers/shop'].ratingAverage, 4);
   await moderate(db, 'approve');
   assert.equal(db.docs['providers/shop'].ratingCount, 1);
 });
@@ -129,6 +130,7 @@ test('pending and rejected edits preserve approval, approved edit replaces its c
   await submit(db, 2, 3);
   await moderate(db, 'approve', 3);
   assert.equal(db.docs['providers/shop'].ratingSum, 3);
+  assert.equal(db.docs['providers/shop'].ratingAverage, 3);
   assert.equal(db.docs['providers/shop'].ratingCount, 1);
 });
 test('reject stale revisions, duplicate reviews, owners, invalid inputs and nonadmins', async () => {
@@ -168,6 +170,7 @@ test('deletion and admin removal subtract totals once and remove public text', a
   assert.equal(db.docs['providers/shop'].ratingCount, 0);
   await moderate(db, 'remove');
   assert.equal(db.docs['providers/shop'].ratingSum, 0);
+  assert.equal(db.docs['providers/shop'].ratingAverage, 0);
   const key = await reviewKey('shop', 'customer');
   await assert.rejects(removeReview(db.asStore(), key, 'other'));
   await removeReview(db.asStore(), key, 'customer');

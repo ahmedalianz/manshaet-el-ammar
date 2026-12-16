@@ -11,6 +11,15 @@
         "buildType": "app-bundle",
         "credentialsSource": "remote"
       }
+    },
+    "notifications-test": {
+      "extends": "production",
+      "channel": "notifications-test",
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk",
+        "credentialsSource": "remote"
+      }
     }
   }
 }

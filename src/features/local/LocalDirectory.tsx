@@ -67,6 +67,7 @@ function cleanProvider(
   }
   return {
     ...(placePhoto ? { placePhoto } : {}),
+    ...(Number.isInteger(value.ratingCount) && Number(value.ratingCount) > 0 && Number.isFinite(value.ratingSum) ? { ratingCount: value.ratingCount, ratingSum: value.ratingSum } : {}),
     id: value.id,
     name: value.name,
     categoryId: value.categoryId,

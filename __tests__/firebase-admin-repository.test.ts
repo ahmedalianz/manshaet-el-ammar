@@ -123,6 +123,7 @@ describe('atomic Firebase moderation', () => {
         kind: 'update',
         data: {
           status: 'rejected',
+          serviceNotificationPending: true,
           rejectionReason: 'صحح الرقم',
           reviewedBy: 'admin',
           reviewedAt: 'server-time',

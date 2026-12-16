@@ -138,13 +138,18 @@ export async function uploadPhoto(
   });
 }
 
-export function reviewPhoto(
+export async function reviewPhoto(
   requestId: string,
   decision: 'approved' | 'rejected',
   reason?: string,
 ) {
-  return photoRequest(`/v1/photos/reviews/${encodeURIComponent(requestId)}`, {
-    method: 'POST',
-    body: JSON.stringify({ decision, ...(reason ? { reason } : {}) }),
-  });
+  const result = await photoRequest(
+    `/v1/photos/reviews/${encodeURIComponent(requestId)}`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ decision, ...(reason ? { reason } : {}) }),
+    },
+  );
+  void photoRequest('/v1/push/dispatch', { method: 'POST' }).catch(() => {});
+  return result;
 }

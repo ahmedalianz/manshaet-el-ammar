@@ -1,3 +1,4 @@
+import { detachPushDevice } from '../notifications/device';
 import { clearUserDrafts } from '../local/drafts';
 import {
   createContext,
@@ -182,6 +183,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         });
       }
     }
+    await detachPushDevice();
     await firebaseSignOut(client);
     setError(null);
   };

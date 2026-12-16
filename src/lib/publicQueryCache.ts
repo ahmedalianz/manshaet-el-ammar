@@ -8,7 +8,7 @@ import {
   type InfiniteData,
 } from '@tanstack/react-query';
 
-const KEY = 'directory.query-cache.v1';
+const KEY = 'directory.query-cache.v2';
 export const PUBLIC_LIST_FRESH_MS = 5 * 60_000;
 export const PUBLIC_DETAIL_FRESH_MS = 2 * 60_000;
 export const PUBLIC_COUNT_FRESH_MS = 10 * 60_000;
@@ -131,6 +131,8 @@ export function persistPublicQueries(client: QueryClient) {
               nextCursor: cursor
                 ? {
                     id: cursor.id,
+                    ratingAverage: 'data' in cursor ? cursor.data().ratingAverage ?? 0 : cursor.ratingAverage ?? 0,
+                    ratingCount: 'data' in cursor ? cursor.data().ratingCount ?? 0 : cursor.ratingCount ?? 0,
                     publishedAt: {
                       seconds: publishedAt.seconds,
                       nanoseconds: publishedAt.nanoseconds,

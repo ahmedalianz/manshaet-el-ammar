@@ -17,9 +17,9 @@ jest.mock('react-native-safe-area-context', () => ({
 }));
 
 const ids = [
-  'laboratories',
   'service-photos',
   'admin-notes',
+  'service-status',
   'photography-and-lawyers',
   'private-ratings',
 ];
@@ -27,24 +27,26 @@ beforeEach(async () => {
   await AsyncStorage.clear();
 });
 
-it('shows only photos and new categories for users who dismissed the original labs/admin stories', async () => {
+it('shows unseen stories including service status after the original labs/admin stories', async () => {
   await AsyncStorage.setItem(
     'directory.whats-new.laboratories-and-admin-notes-v1',
     'seen',
   );
   expect(await unseenStoryIds(ids)).toEqual([
     'service-photos',
+    'service-status',
     'photography-and-lawyers',
     'private-ratings',
   ]);
   await render(<WhatsNewStories ready />);
   await waitFor(() =>
-    expect(screen.getByLabelText('التحديث 1 من 3')).toBeTruthy(),
+    expect(screen.getByLabelText('التحديث 1 من 4')).toBeTruthy(),
   );
   expect(screen.getByLabelText(/الآن يمكنك إضافة حتى ٣ صور/)).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'التالي' }));
+  expect(screen.getByLabelText(/تابع حالة خدماتك/)).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'التالي' }));
   expect(screen.getByLabelText(/خدمات جديدة في التطبيق/)).toBeTruthy();
-  expect(screen.queryByLabelText(/تابع حالة خدماتك/)).toBeNull();
   await fireEvent.press(screen.getByRole('button', { name: 'التالي' }));
   expect(screen.getByLabelText(/الآن يمكنك تقييم الخدمات/)).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'ابدأ الاستخدام' }));
@@ -68,6 +70,7 @@ it('shows the new categories without replaying earlier stories for users who saw
   expect(screen.getByLabelText(/الآن يمكنك إضافة حتى ٣ صور/)).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'التالي' }));
   expect(screen.getByLabelText(/خدمات جديدة في التطبيق/)).toBeTruthy();
+  expect(screen.queryByLabelText(/تابع حالة خدماتك/)).toBeNull();
 });
 
 it('offers all active stories to new users and preserves unseen slides after an early close', async () => {
@@ -80,7 +83,7 @@ it('offers all active stories to new users and preserves unseen slides after an 
   await fireEvent.press(screen.getByRole('button', { name: 'إغلاق' }));
   await waitFor(async () =>
     expect(await unseenStoryIds(ids)).toEqual([
-      'admin-notes',
+      'service-status',
       'photography-and-lawyers',
       'private-ratings',
     ]),
@@ -94,6 +97,7 @@ it('migrates the older photos release without hiding unrelated new stories', asy
   );
   expect(await unseenStoryIds(ids)).toEqual([
     'admin-notes',
+    'service-status',
     'photography-and-lawyers',
     'private-ratings',
   ]);
@@ -104,6 +108,7 @@ it('shows only the photo story when the other active stories were already seen',
     [
       'laboratories',
       'admin-notes',
+      'service-status',
       'photography-and-lawyers',
       'private-ratings',
     ].map(markStorySeen),
@@ -133,6 +138,19 @@ it('shows only ratings once when all previous active stories were seen', async (
     expect(screen.getByLabelText('التحديث 1 من 1')).toBeTruthy(),
   );
   expect(screen.getByLabelText(/الآن يمكنك تقييم الخدمات/)).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'ابدأ الاستخدام' }));
+  await waitFor(async () => expect(await unseenStoryIds(ids)).toEqual([]));
+});
+
+it('shows the restored service-status story once without replaying seen stories', async () => {
+  await Promise.all(
+    ids.filter((id) => id !== 'service-status').map(markStorySeen),
+  );
+  await render(<WhatsNewStories ready />);
+  await waitFor(() =>
+    expect(screen.getByLabelText('التحديث 1 من 1')).toBeTruthy(),
+  );
+  expect(screen.getByLabelText(/تابع حالة خدماتك/)).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'ابدأ الاستخدام' }));
   await waitFor(async () => expect(await unseenStoryIds(ids)).toEqual([]));
 });

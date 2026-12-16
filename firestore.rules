@@ -195,9 +195,10 @@ service cloud.firestore {
     }
     function validRatingTotals(providerId, data) {
       let summary = /databases/$(database)/documents/reviewSummaries/$(providerId);
-      return exists(summary)
+      return data.get('ratingAverage',0) == (data.get('ratingCount',0) > 0 ? data.get('ratingSum',0) / data.ratingCount : 0)
+        && (exists(summary)
         ? data.get('ratingCount',0) == get(summary).data.ratingCount && data.get('ratingSum',0) == get(summary).data.ratingSum
-        : data.get('ratingCount',0) == 0 && data.get('ratingSum',0) == 0;
+        : data.get('ratingCount',0) == 0 && data.get('ratingSum',0) == 0);
     }
     match /serviceReviews/{reviewId} {
       allow read: if admin() || (signedIn() && resource.data.authorId == request.auth.uid);
@@ -216,7 +217,7 @@ service cloud.firestore {
         && validProviderPhotoWrite(providerId, request.resource.data, null);
       allow delete: if admin();
       allow update: if noLegacyArea(request.resource.data)
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['ratingCount','ratingSum'])
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['ratingCount','ratingSum','ratingAverage'])
         && ((admin() && request.resource.data.ownerId == resource.data.ownerId
             && (!('claimable' in request.resource.data) || request.resource.data.claimable is bool)
             && validProviderPhotoWrite(providerId, request.resource.data, resource.data))
@@ -257,7 +258,7 @@ service cloud.firestore {
     }
     function validArchive(data) {
       return data.keys().hasAll(['displayName', 'categoryId', 'serviceTitle', 'description', 'phone', 'address', 'ownerId', 'publishedAt', 'archiveStatus', 'unpublishReason', 'unpublishedAt', 'unpublishedBy'])
-        && data.keys().hasOnly(['displayName', 'categoryId', 'serviceTitle', 'description', 'phone', 'whatsapp', 'address', 'location', 'ownerId', 'publishedAt', 'archiveStatus', 'unpublishReason', 'unpublishedAt', 'unpublishedBy', 'restoredAt', 'restoredBy','serviceMode','weeklyHours','placePhoto','claimable','ratingCount','ratingSum'])
+        && data.keys().hasOnly(['displayName', 'categoryId', 'serviceTitle', 'description', 'phone', 'whatsapp', 'address', 'location', 'ownerId', 'publishedAt', 'archiveStatus', 'unpublishReason', 'unpublishedAt', 'unpublishedBy', 'restoredAt', 'restoredBy','serviceMode','weeklyHours','placePhoto','claimable','ratingCount','ratingSum','ratingAverage'])
         && (!('claimable' in data) || data.claimable is bool)
         && validApprovedPhoto(data.get('placePhoto',null))
         && documentId(data.ownerId) && documentId(data.categoryId)

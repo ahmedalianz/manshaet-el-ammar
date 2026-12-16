@@ -49,6 +49,38 @@ export function AdminPhotoReview({
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
   const base = getPhotoApiUrl();
+  const [fetchingPreview, setFetchingPreview] = useState(
+    request.photoChange?.action === 'replace' &&
+      request.photoReviewStatus === 'pending',
+  );
+  const action = request.photoChange?.action;
+  const reviewStatus = request.photoReviewStatus;
+  useEffect(() => {
+    if (!base || action !== 'replace' || reviewStatus !== 'pending') return;
+    let active = true;
+    const user = auth?.currentUser;
+    const tokenRequest = user
+      ? user.getIdToken()
+      : Promise.reject(new Error('No session'));
+    void tokenRequest
+      .then((value) => {
+        if (active) {
+          setPreviewState({ key: previewKey, token: value, viewed: [] });
+          setSavedDecision(undefined);
+          setRefreshFailed(false);
+          setError('');
+        }
+      })
+      .catch(() => {
+        if (active) setError('مش قادرين نعرض الصورة. جرّب إعادة عرض الصورة.');
+      })
+      .finally(() => {
+        if (active) setFetchingPreview(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [base, action, reviewStatus, previewKey]);
   if (!request.photoChange || request.photoChange.action === 'keep')
     return null;
   const review = async (decision: 'approved' | 'rejected') => {
@@ -152,6 +184,20 @@ export function AdminPhotoReview({
         </View>
       ) : null}
       {busy ? <LoadingState compact label={phase} /> : null}
+      {!busy &&
+      !savedDecision &&
+      action === 'replace' &&
+      reviewStatus === 'pending' &&
+      (fetchingPreview || (token && viewedPhotos.length < photoCount)) ? (
+        <LoadingState
+          compact
+          label={
+            photoCount === 1
+              ? 'الصورة بتتحمّل… زر الاعتماد هيتفعّل بعد عرضها.'
+              : `الصور بتتحمّل… تم عرض ${viewedPhotos.length} من ${photoCount}. الاعتماد بعد عرض كل الصور.`
+          }
+        />
+      ) : null}
       {refreshFailed ? (
         <ProviderAction
           title="تحديث حالة المراجعة"
@@ -185,12 +231,11 @@ export function AdminPhotoReview({
                         onLoad={() =>
                           setPreviewState((current) =>
                             current.key === previewKey &&
-                            current.token === token
+                            current.token === token &&
+                            !current.viewed.includes(index)
                               ? {
                                   ...current,
-                                  viewed: current.viewed.includes(index)
-                                    ? current.viewed
-                                    : [...current.viewed, index],
+                                  viewed: [...current.viewed, index],
                                 }
                               : current,
                           )
@@ -215,12 +260,22 @@ export function AdminPhotoReview({
                 <ProviderAction
                   title="عرض الصورة الخاصة"
                   secondary
+                  disabled={fetchingPreview || busy}
                   onPress={() => {
                     setError('');
-                    void auth?.currentUser
-                      ?.getIdToken()
+                    const user = auth?.currentUser;
+                    if (!user) {
+                      setError('سجّل دخولك تاني عشان تراجع الصورة.');
+                      return;
+                    }
+                    setFetchingPreview(true);
+                    void user
+                      .getIdToken(true)
                       .then(setToken)
-                      .catch(() => setError('مش قادرين نعرض الصورة.'));
+                      .catch(() =>
+                        setError('مش قادرين نعرض الصورة. جرّب تاني.'),
+                      )
+                      .finally(() => setFetchingPreview(false));
                   }}
                 />
               )}

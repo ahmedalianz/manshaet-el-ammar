@@ -1,0 +1,16 @@
+-- Merging decision tree log ---
+manifest
+ADDED from /Users/ahmedafify/MOJ/manshaet-el-ammar/modules/play-app-updates/android/src/main/AndroidManifest.xml:1:1-72
+INJECTED from /Users/ahmedafify/MOJ/manshaet-el-ammar/modules/play-app-updates/android/src/main/AndroidManifest.xml:1:1-72
+	package
+		INJECTED from /Users/ahmedafify/MOJ/manshaet-el-ammar/modules/play-app-updates/android/src/main/AndroidManifest.xml
+	xmlns:android
+		ADDED from /Users/ahmedafify/MOJ/manshaet-el-ammar/modules/play-app-updates/android/src/main/AndroidManifest.xml:1:11-69
+uses-sdk
+INJECTED from /Users/ahmedafify/MOJ/manshaet-el-ammar/modules/play-app-updates/android/src/main/AndroidManifest.xml reason: use-sdk injection requested
+INJECTED from /Users/ahmedafify/MOJ/manshaet-el-ammar/modules/play-app-updates/android/src/main/AndroidManifest.xml
+INJECTED from /Users/ahmedafify/MOJ/manshaet-el-ammar/modules/play-app-updates/android/src/main/AndroidManifest.xml
+	android:targetSdkVersion
+		INJECTED from /Users/ahmedafify/MOJ/manshaet-el-ammar/modules/play-app-updates/android/src/main/AndroidManifest.xml
+	android:minSdkVersion
+		INJECTED from /Users/ahmedafify/MOJ/manshaet-el-ammar/modules/play-app-updates/android/src/main/AndroidManifest.xml

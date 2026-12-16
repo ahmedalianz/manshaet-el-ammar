@@ -1,0 +1,9 @@
+expo.modules.playappupdates.play-app-updates-pngs-0 /Users/ahmedafify/MOJ/manshaet-el-ammar/modules/play-app-updates/android/build/generated/res/pngs/debug
+expo.modules.playappupdates.play-app-updates-updated_navigation_xml-1 /Users/ahmedafify/MOJ/manshaet-el-ammar/modules/play-app-updates/android/build/generated/updated_navigation_xml/debug
+expo.modules.playappupdates.play-app-updates-mergeDebugResources-2 /Users/ahmedafify/MOJ/manshaet-el-ammar/modules/play-app-updates/android/build/intermediates/incremental/debug/mergeDebugResources/merged.dir
+expo.modules.playappupdates.play-app-updates-mergeDebugResources-3 /Users/ahmedafify/MOJ/manshaet-el-ammar/modules/play-app-updates/android/build/intermediates/incremental/debug/mergeDebugResources/stripped.dir
+expo.modules.playappupdates.play-app-updates-debug-4 /Users/ahmedafify/MOJ/manshaet-el-ammar/modules/play-app-updates/android/build/intermediates/merged_res/debug/mergeDebugResources
+expo.modules.playappupdates.play-app-updates-debug-5 /Users/ahmedafify/MOJ/manshaet-el-ammar/modules/play-app-updates/android/build/intermediates/packaged_res/debug/packageDebugResources
+expo.modules.playappupdates.play-app-updates-debug-6 /Users/ahmedafify/MOJ/manshaet-el-ammar/modules/play-app-updates/android/src/debug/res
+expo.modules.playappupdates.play-app-updates-main-7 /Users/ahmedafify/MOJ/manshaet-el-ammar/modules/play-app-updates/android/src/main/res
+gradleHome-0 /Users/ahmedafify/.gradle

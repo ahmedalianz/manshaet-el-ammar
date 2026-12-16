@@ -1,6 +1,7 @@
 import { createRemoteJWKSet, importPKCS8, jwtVerify, SignJWT } from 'jose';
 
 export interface Env {
+  ANDROID_LATEST_VERSION_CODE?: string;
   FIREBASE_PROJECT_ID: string;
   FIREBASE_CLIENT_EMAIL: string;
   FIREBASE_PRIVATE_KEY: string;
@@ -8,6 +9,8 @@ export interface Env {
   CLOUDINARY_API_KEY: string;
   CLOUDINARY_API_SECRET: string;
   UPLOADS_ENABLED: string;
+  PUSH_ENABLED?: string;
+  EXPO_ACCESS_TOKEN?: string;
   ALLOWED_ORIGINS?: string;
   USAGE_ALERT_WEBHOOK?: string;
 }

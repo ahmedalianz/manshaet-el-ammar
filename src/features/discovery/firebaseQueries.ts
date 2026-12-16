@@ -1,3 +1,4 @@
+import { compareProviderRatings } from './ratingOrder';
 import {
   PUBLIC_DETAIL_FRESH_MS,
   PUBLIC_COUNT_FRESH_MS,
@@ -63,7 +64,7 @@ export function useCategoryProviders(id: string | undefined) {
   return {
     ...pages,
     isPending: pages.isPending && !cached.length,
-    data: pages.data
+    data: (pages.data
       ? [
           ...new Map(
             pages.data.pages
@@ -73,7 +74,8 @@ export function useCategoryProviders(id: string | undefined) {
         ]
       : cached.length
         ? cached
-        : undefined,
+        : undefined
+    )?.sort(compareProviderRatings),
     total: count.data,
     loadMore: () => pages.fetchNextPage({ cancelRefetch: false }),
     refetch: () => {

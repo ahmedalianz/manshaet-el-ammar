@@ -11,45 +11,37 @@ export const ALWAYS_SHOW_WHATS_NEW = false;
 
 const storyCatalog = [
   {
-    id: 'laboratories',
-    enabled: true,
-    image: require('../../../assets/images/updates/laboratories.png'),
-    description:
-      'تصنيف جديد لخدمتكم. الآن يمكنك بسهولة العثور على معامل التحاليل في منشأة العمار، ومعرفة مواقعها وطرق التواصل معها.',
-  },
-  {
     id: 'service-photos',
     enabled: true,
-    image: require('../../../assets/images/updates/service-photos.png'),
+    image: require('../../../assets/images/updates/service-photos.webp'),
     description:
       'الآن يمكنك إضافة حتى ٣ صور لخدمتك. اعرض خدمتك بشكل أوضح وجذاب من خلال إضافة صور للخدمة أو مكان العمل أو أمثلة على عملك.',
   },
   {
     id: 'admin-notes',
     enabled: true,
-    image: require('../../../assets/images/updates/admin-notes.png'),
+    image: require('../../../assets/images/updates/admin-notes.webp'),
     description:
       'تابع ملاحظات الإدارة وطوّر خدمتك. استقبل ملاحظات الإدارة على خدمتك بشكل واضح، وحدّث البيانات المطلوبة بسهولة ليتم قبولها ونشرها.',
   },
   {
     id: 'service-status',
-    // Keep this story ready for a later release.
-    enabled: false,
-    image: require('../../../assets/images/updates/service-status.png'),
+    enabled: true,
+    image: require('../../../assets/images/updates/service-status.webp'),
     description:
       'تابع حالة خدماتك أولًا بأول. استقبل إشعارات فورية عند قبول خدمتك أو رفضها أو طلب تعديل عليها، حتى تبقى دائمًا على اطلاع.',
   },
   {
     id: 'photography-and-lawyers',
     enabled: true,
-    image: require('../../../assets/images/updates/photography-and-lawyers.png'),
+    image: require('../../../assets/images/updates/photography-and-lawyers.webp'),
     description:
       'خدمات جديدة في التطبيق. أصبح الآن بإمكانك الوصول إلى خدمات قانونية وإدارية مثل المحاماة والضرائب والجوازات، بالإضافة إلى خدمات المناسبات والتصوير.',
   },
   {
     id: 'private-ratings',
     enabled: true,
-    image: require('../../../assets/images/updates/private-ratings.png'),
+    image: require('../../../assets/images/updates/private-ratings.webp'),
     description:
       'الآن يمكنك تقييم الخدمات بكل حرية وخصوصية. شارك رأيك في الخدمات التي حصلت عليها وساعد الآخرين في اختيار الأفضل دون ظهور اسمك أو أي بيانات شخصية.',
   },

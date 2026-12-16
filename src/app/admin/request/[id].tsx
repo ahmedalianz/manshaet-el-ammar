@@ -158,6 +158,7 @@ function RequestDetails() {
       <View style={styles.reviewHero}>
         <ServiceSummary values={request.proposedData} />
         <AdminPhotoReview
+          key={`${request.id}:${request.photoChange?.candidateId ?? request.photoChange?.action}`}
           request={request}
           currentPhoto={current?.placePhoto}
           onRefresh={refresh}

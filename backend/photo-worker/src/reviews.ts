@@ -63,7 +63,7 @@ async function totals(
     0,
     (summary?.ratingSum ?? 0) + nextRating - oldRating,
   );
-  const data = { ratingCount, ratingSum };
+  const data = { ratingCount, ratingSum, ratingAverage: ratingCount ? ratingSum / ratingCount : 0 };
   writes.push(store.write(`reviewSummaries/${serviceId}`, data));
   if (provider) writes.push(store.write(`providers/${serviceId}`, data, true));
   if (archive)

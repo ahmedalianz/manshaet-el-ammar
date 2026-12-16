@@ -9,7 +9,9 @@
       "supportsTablet": true,
       "infoPlist": {
         "ExpoLocalization_forcesRTL": true,
-        "CFBundleLocalizations": ["ar"]
+        "CFBundleLocalizations": [
+          "ar"
+        ]
       },
       "bundleIdentifier": "com.ahmedalianz.manshaetelammar"
     },
@@ -17,7 +19,7 @@
       "predictiveBackGestureEnabled": false,
       "package": "com.ahmedalianz.manshaetelammar",
       "googleServicesFile": "./google-services.json",
-      "versionCode": 8,
+      "versionCode": 12,
       "allowBackup": false,
       "blockedPermissions": [
         "android.permission.READ_EXTERNAL_STORAGE",
@@ -42,8 +44,12 @@
           "supportsRTL": true,
           "forcesRTL": true,
           "supportedLocales": {
-            "ios": ["ar"],
-            "android": ["ar"]
+            "ios": [
+              "ar"
+            ],
+            "android": [
+              "ar"
+            ]
           }
         }
       ],
@@ -92,6 +98,13 @@
             "enableMinifyInReleaseBuilds": true,
             "enableShrinkResourcesInReleaseBuilds": true
           }
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#28577A",
+          "defaultChannel": "service-reviews"
         }
       ]
     ],

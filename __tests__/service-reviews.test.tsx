@@ -15,7 +15,7 @@ jest.mock('../src/components/ui/Motion', () => ({
     jest.requireActual<typeof import('react-native')>('react-native').Pressable,
 }));
 const provider = { id: 'shop', name: 'Service', ratingCount: 1, ratingSum: 4 } as ServiceProvider;
-async function mount() {
+async function mount(includeRatingOnly = false) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -23,6 +23,10 @@ async function mount() {
     pages: [
       {
         rows: [
+          ...(includeRatingOnly ? [
+            { id: 'stars-only', rating: 5, comment: '', publishedAt: '2026-12-15' },
+            { id: 'blank-comment', rating: 1, comment: '   ', publishedAt: '2026-12-15' },
+          ] : []),
           {
             id: 'opaque',
             rating: 4,
@@ -36,10 +40,19 @@ async function mount() {
   });
   return render(
     <QueryClientProvider client={client}>
-      <ServiceReviews provider={provider} />
+      <ServiceReviews provider={includeRatingOnly ? { ...provider, ratingCount: 3, ratingSum: 10 } : provider} />
     </QueryClientProvider>,
   );
 }
+it('hides rating-only cards while including their stars in the average and breakdown', async () => {
+  jest.mocked(useAuth).mockReturnValue({ user: null } as ReturnType<typeof useAuth>);
+  await mount(true);
+  expect(screen.getAllByText('مستخدم مجهول')).toHaveLength(1);
+  expect(screen.getByText('ممتاز')).toBeTruthy();
+  expect(screen.getByLabelText('متوسط التقييم 3.3 من 5')).toBeTruthy();
+  expect(screen.getByLabelText('5 نجوم: 1 تقييم')).toBeTruthy();
+  expect(screen.getByLabelText('1 نجوم: 1 تقييم')).toBeTruthy();
+});
 it('shows public reviews anonymously without requesting private data while signed out', async () => {
   jest
     .mocked(useAuth)

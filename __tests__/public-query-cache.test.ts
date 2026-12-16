@@ -48,6 +48,8 @@ it('persists only public data, preserves freshness, and serializes the first-pag
         items: [{ id: 'a' }],
         nextCursor: {
           id: 'last',
+          ratingAverage: 0,
+          ratingCount: 0,
           publishedAt: { seconds: 100, nanoseconds: 0 },
         },
       },

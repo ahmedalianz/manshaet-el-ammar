@@ -9,6 +9,8 @@
     "CLOUDINARY_CLOUD_NAME": "sx5exugy",
     "FIREBASE_CLIENT_EMAIL": "photo-worker@manshyat-amar.iam.gserviceaccount.com",
     "FIREBASE_PROJECT_ID": "manshyat-amar",
-    "UPLOADS_ENABLED": "true"
+    "UPLOADS_ENABLED": "true",
+    "PUSH_ENABLED": "true",
+    "ANDROID_LATEST_VERSION_CODE": "12"
   }
 }

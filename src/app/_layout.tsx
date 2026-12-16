@@ -1,3 +1,6 @@
+import { StoreUpdateBanner } from '../features/updates/StoreUpdateBanner';
+import { PlayFlexibleUpdates } from '../features/updates/PlayFlexibleUpdates';
+import { AndroidNotifications } from '../features/notifications/AndroidNotifications';
 import {
   restorePublicQueries,
   persistPublicQueries,
@@ -119,45 +122,51 @@ function RootContent() {
               <LocalDirectoryProvider>
                 <FeedbackProvider>
                   <AppUpdatesWatcher />
-                  <StatusBar
-                    style={
-                      splashVisible
-                        ? 'dark'
-                        : resolved === 'dark'
-                          ? 'light'
-                          : 'dark'
-                    }
-                  />
-                  <View style={{ flex: 1, backgroundColor: colors.background }}>
-                    <WebAppSupport />
-                    <AndroidBackBoundary />
-                    <Stack
-                      screenOptions={{
-                        headerShown: false,
-                        contentStyle: { backgroundColor: colors.background },
-                        headerStyle: { backgroundColor: colors.header },
-                        headerTintColor: colors.textPrimary,
-                      }}
+                  <PlayFlexibleUpdates />
+                  <AndroidNotifications>
+                    <StatusBar
+                      style={
+                        splashVisible
+                          ? 'dark'
+                          : resolved === 'dark'
+                            ? 'light'
+                            : 'dark'
+                      }
                     />
-                    <WhatsNewStories ready={!splashVisible} />
-                    {splashVisible ? (
-                      <View
-                        style={[
-                          StyleSheet.absoluteFill,
-                          { backgroundColor: '#EAF5FA' },
-                        ]}
-                        accessibilityLabel="منشأة العمار — دليلك للخدمات في بلدنا"
-                      >
-                        <Image
-                          source={require('../../assets/images/splash-screen.png')}
-                          style={{ width: '100%', height: '100%' }}
-                          resizeMode="cover"
-                          onLoad={() => setSplashImageLoaded(true)}
-                          onError={() => setSplashImageLoaded(true)}
-                        />
-                      </View>
-                    ) : null}
-                  </View>
+                    <View
+                      style={{ flex: 1, backgroundColor: colors.background }}
+                    >
+                      <WebAppSupport />
+                      <AndroidBackBoundary />
+                      <Stack
+                        screenOptions={{
+                          headerShown: false,
+                          contentStyle: { backgroundColor: colors.background },
+                          headerStyle: { backgroundColor: colors.header },
+                          headerTintColor: colors.textPrimary,
+                        }}
+                      />
+                      {!splashVisible && <StoreUpdateBanner />}
+                      <WhatsNewStories ready={!splashVisible} />
+                      {splashVisible ? (
+                        <View
+                          style={[
+                            StyleSheet.absoluteFill,
+                            { backgroundColor: '#EAF5FA' },
+                          ]}
+                          accessibilityLabel="منشأة العمار — دليلك للخدمات في بلدنا"
+                        >
+                          <Image
+                            source={require('../../assets/images/splash-screen.png')}
+                            style={{ width: '100%', height: '100%' }}
+                            resizeMode="cover"
+                            onLoad={() => setSplashImageLoaded(true)}
+                            onError={() => setSplashImageLoaded(true)}
+                          />
+                        </View>
+                      ) : null}
+                    </View>
+                  </AndroidNotifications>
                 </FeedbackProvider>
               </LocalDirectoryProvider>
             </ProviderStateProvider>

@@ -1132,7 +1132,6 @@ describe('service photos UI & state', () => {
       expect.anything(),
     );
 
-    await fireEvent.press(screen.getByText('عرض الصورة الخاصة'));
 
     await waitFor(() => {
       const preview = screen.getByLabelText('الصورة المقترحة للمراجعة');
@@ -1223,7 +1222,6 @@ describe('service photos UI & state', () => {
         <AdminPhotoReview request={request} onRefresh={onRefresh} />
       </FeedbackProvider>,
     );
-    await fireEvent.press(screen.getByText('عرض الصورة الخاصة'));
     await waitFor(() =>
       expect(screen.getByLabelText('الصورة المقترحة للمراجعة 3')).toBeTruthy(),
     );

@@ -177,7 +177,9 @@ export async function reviewRequest(
       }
       transaction.set(providerRef, {
         ...publicValues,
-        ...ratingProjection(provider.exists() ? provider.data() : archive.data() ?? {}),
+        ...ratingProjection(
+          provider.exists() ? provider.data() : (archive.data() ?? {}),
+        ),
         ...(provider.exists()
           ? provider.data().placePhoto
             ? { placePhoto: provider.data().placePhoto }
@@ -200,6 +202,7 @@ export async function reviewRequest(
       }
     }
     transaction.update(requestRef, {
+      serviceNotificationPending: true,
       status: decision === 'changes-requested' ? 'rejected' : decision,
       reviewedBy: reviewerId,
       reviewedAt: serverTimestamp(),
@@ -255,6 +258,7 @@ export async function requestPublishedServiceEdits(
       type: 'update',
       status: 'rejected',
       correctionRequested: true,
+      serviceNotificationPending: true,
       rejectionReason: comment.trim(),
       proposedData: publicProjection(provider.data()),
       createdAt: serverTimestamp(),
@@ -315,7 +319,13 @@ export async function unpublishProvider(
   });
 }
 function ratingProjection(source: Record<string, unknown>) {
-  return source.ratingCount !== undefined ? { ratingCount: source.ratingCount, ratingSum: source.ratingSum ?? 0 } : {};
+  const ratingCount = Number(source.ratingCount) || 0;
+  const ratingSum = Number(source.ratingSum) || 0;
+  return {
+    ratingCount,
+    ratingSum,
+    ratingAverage: ratingCount ? ratingSum / ratingCount : 0,
+  };
 }
 // Rebuild only the validated public projection, never moderation metadata.
 function publicProjection(source: Record<string, unknown>) {
@@ -602,6 +612,7 @@ export async function saveAdminProvider(
         throw new Error('الخدمة دي موجودة في الأرشيف.');
       transaction.set(providerRef, {
         ...publicValues,
+        ...ratingProjection({}),
         ownerId: adminUid,
         claimable: true,
         publishedAt: serverTimestamp(),
